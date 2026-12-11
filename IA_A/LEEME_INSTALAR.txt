@@ -1,0 +1,35 @@
+IA_A 11 KILA - COMO INSTALAR
+=============================
+
+PASO 1: descomprime este zip en una carpeta, por ejemplo:
+    unzip IA_A_11_Kila_instalar.zip -d IA_A_11
+
+PASO 2: prueba la IA:
+    cd IA_A_11
+    python IA_A.py                 (chat interactivo)
+    python IA_A.py decir "quién te creó"
+    python pruebas.py              (batería de pruebas)
+
+NOTAS
+-----
+- El modelo ya viene cuantizado a INT8 (IA_A_int8.npz, 60 MB): usa 4x menos
+  memoria que la versión float y la IA lo carga automáticamente si está presente.
+- El corpus viene comprimido como dialogos.json.gz (6 MB); la IA también lo
+  lee automáticamente, no necesitas descomprimirlo.
+- Archivos grandes que NO vienen en este zip (para que la descarga sea ligera):
+  IA_A.npz (pesos float16, 120 MB) y dialogos.json completo (91 MB).
+  Si los necesitas, están en el zip de entrenamiento o puedes regenerarlos:
+    gunzip dialogos.json.gz       (crea dialogos.json)
+    python entrenar_v12.py 4 300  (reentrenar en tandas)
+
+QUÉ HAY DE NUEVO EN LA 11 KILA
+------------------------------
+- 60.2 millones de parámetros (la 10 Kila tenía 38.8M).
+- 448,963 preguntas únicas con 458,637 ejemplos (antes: 20,642 / 30,431).
+- Pesos cuantizados a INT8.
+- Nueva identidad: "quién te creó" -> "Fui creada por alguien muy curioso".
+- Temas nuevos: tipos y marcas de carros, escuela, días buenos y malos,
+  personas y profesiones, emociones y humores, transportes, periódicos
+  globales y por país, regiones de países, continentes y sus apodos,
+  idiomas, monedas, deportes por país y más.
+- Corpus casi sin duplicados (solo 4 pares repetidos exactos en todo el corpus).

@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+IA_A/IA_A.npz
+*.ckpt
+*.pt
