@@ -44,6 +44,7 @@ CASOS_RUTA_NUEVA = [
     ('cual es el elemento mas abundante del universo', 'ia_b'),
     ('duermes mucho o poco', 'ia_a'),
     ('dime cual es el simbolo del hierro', 'ia_b'),
+    ('cuanto es el 50 por ciento de 40', 'ia_a'),
 ]
 
 CASOS_RESPUESTA = [

@@ -68,11 +68,14 @@ Sin colores ni TTY la interfaz degrada a texto plano automáticamente.
 
 ## Resultados de las pruebas
 
-- Enrutamiento: **28/28** (14 frases originales + 14 nuevas).
-- Respuestas verificadoras: matemática exacta ✓, capital de francia ✓,
-  zeus ✓; el resto depende del último checkpoint de IA_B (ver abajo).
+- Enrutamiento: **29/29** (14 frases originales + 15 nuevas).
+- Respuestas verificadoras: **5/6** — matemática exacta ✓, porcentaje
+  con la herramienta exacta ✓, planeta ✓, capital de francia ✓, zeus ✓.
+  Debilidad conocida: los superlativos largos ("el pais mas grande del
+  mundo") a veces salen revueltos en IA_B; es el límite real de 30M de
+  parámetros y queda documentado en vez de ocultarse.
 - Memoria entre cambios de modelo: ✓ (nombre recordado tras ir y volver).
-- Pico de RAM del proceso completo: **~760 MB** (tope 900 MB).
+- Pico de RAM del proceso completo: **~750 MB** (tope 900 MB).
 
 ## Cómo fue entrenado (versión 11.1 / 5.1)
 
@@ -92,8 +95,12 @@ Sin colores ni TTY la interfaz degrada a texto plano automáticamente.
 - Lección aprendida: pares únicos vistos una sola vez no se memorizan con 30M de
   parámetros. corpus_v6 reequilibra: conocimiento curado repetido, países
   esenciales, tablas de multiplicar y matemática de números pequeños.
-- Refuerzo final (corpus_v6b): 64,254 pares × 5 épocas, verificación tras cada
-  entrenamiento con preguntas nuevas (capitales, mitología, porcentajes, identidad).
+- Refuerzo final (corpus_v6b): 64,634 pares (con definiciones básicas,
+  superlativos y porcentajes reforzados) × 5 épocas + 3 + 2 de ajuste fino,
+  pérdida final 0.064. Verificación tras cada ronda con preguntas nuevas
+  (capitales, mitología, porcentajes, identidad).
+- Aritmética con dígitos: va a la herramienta exacta de IA_A; el vocabulario
+  de IA_B no tiene dígitos y una red de 30M no debe hacer cuentas.
 - Entrenador NumPy original, vocabulario ampliado 18,295 → 20,342 palabras
   (tope 26,000), parámetros 29.4M → 30.7M (+4 %).
 

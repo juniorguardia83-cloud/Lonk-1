@@ -56,6 +56,9 @@ MATE_PALABRAS = re.compile(
 
 def clasificar(texto):
     t = texto.strip().lower()
+    m_pct = re.search(r'(\d+(?:[.,]\d+)?)\s*(?:%|por ciento|porciento)\s*(?:de|del)\s*(\d+(?:[.,]\d+)?)', t)
+    if m_pct:
+        return 'ia_a', 'herramienta matemática exacta'
     m = PATRONES_MATE.search(t)
     if m and ('cuanto' in t or 'calcula' in t or 'suma' in t or 'resta' in t
               or 'multiplica' in t or 'divide' in t or t.startswith(m.group(0).strip())):
