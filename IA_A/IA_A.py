@@ -448,6 +448,30 @@ def memoria_personal(t):
 def reset_memoria():
     MEM.clear()
 
+def guardar_memoria(ruta):
+    """Guarda la memoria personal (nombre, edad, lugar, gustos) a JSON."""
+    try:
+        import json as _json
+        with open(ruta, "w", encoding="utf-8") as f:
+            _json.dump(MEM, f, ensure_ascii=False)
+    except Exception:
+        pass
+
+def restaurar_memoria(ruta):
+    """Recupera la memoria personal guardada (tras recargar el motor)."""
+    try:
+        import json as _json
+        with open(ruta, encoding="utf-8") as f:
+            MEM.update(_json.load(f))
+    except Exception:
+        pass
+
+def liberar():
+    """Suelta de verdad la memoria del motor (pesos, indice de respuestas, caches)."""
+    _c.clear()
+    import gc as _gc
+    _gc.collect()
+
 # ======================= continuidad: pools y estado de oferta =======================
 estado = {"oferta": None, "ult_pool": {}, "idx_tema": random.randrange(10), "espera": False, "ultimo_pool": None}
 
@@ -691,6 +715,40 @@ def plantillas(pregunta):
     return None
 
 
+def reaccionar(pregunta):
+    """Reacciona a situaciones nuevas sin plantilla aprendida: hambre de la IA,
+    planes con dia concreto e historias personales ("mi gato rompio...")."""
+    t = sin_acentos(pregunta.lower()).strip(" \u00a1!\u00bf?.")
+    m = re.search(r"\b(tienes|tenes|usted tiene)\s+(hambre|sueno|sed|frio|calor|miedo)\b", t)
+    if m:
+        s = m.group(2)
+        if s == "hambre":
+            return random.choice(["Yo no como: soy una IA. Pero si tienes hambre, dime que se te antoja y te doy ideas rapidas.",
+                                  "Mi combustible son los datos, no la comida. \u00bfQue vas a comer tu?"])
+        if s == "sed":
+            return "No conozco la sed, pero un vaso de agua nunca esta de mas. \u00bfTe acompaño recomendando algo para tomar?"
+        if s == "sueno":
+            return "Yo no duermo: sigo despierta entre datos. Si tienes sueno, descansar es la mejor decision."
+        if s in ("frio", "calor"):
+            return f"Yo no siento el {s}, pero tu sí: abrígate o ventilate segun toque. \u00bfEl clima de tu zona como esta?"
+        return "Yo no siento miedo: para eso estoy. \u00bfQue te preocupa? Te escucho."
+    if re.match(r"^(que|que opciones?|que planes?)\s+(quieres|te gustaria|podemos|hacemos|puedo|deberiamos|te provoca|te apetece)", t) \
+            and re.search(r"\b(sabado|domingo|manana|hoy|tarde|noche|fin de semana|lunes|martes|miercoles|jueves|viernes|el finde)\b", t):
+        dia = re.search(r"\b(sabado|domingo|manana|hoy|tarde|noche|fin de semana|lunes|martes|miercoles|jueves|viernes|el finde)\b", t).group(1)
+        return random.choice([f"Para el {dia} me convencen tres planes: salir a caminar a un lugar nuevo, ver una pelicula que tengas pendiente o cocinar algo rico. \u00bfCon cual arrancamos?",
+                              f"Yo propongo para el {dia}: algo al aire libre si el clima ayuda, y de respaldo una peli o series. \u00bfQue se te antoja?",
+                              f"Mi idea para el {dia}: una caminata tranquila, comida rica y tiempo sin pantallas. \u00bfTe late o armamos otro plan?"])
+    if ("?" not in pregunta and "\u00bf" not in pregunta
+            and re.search(r"\b(mi|mis)\s+(gato|gata|gatos|perro|perra|perros|cachorro|conejo|hernano|hermana|hermanito|hermanita|mama|papa|primo|prima|abuelo|abuela|amigo|amiga|tortuga|pez|pajar|ave|hamster|lampara|celular|telefon|bicicleta|computadora|laptop|libro|juguete|ropa|llaves|mochila)\w*\b", t)
+            and re.search(r"\b(rompio|rompieron|se rompio|se rompieron|perdio|se perdio|perdieron|murio|se murio|llego|nacio|gano|perdio|enfermo|enferma|se enfermo|rayo|rach|escondio|esconde|mordio|aranio|se escap|escap|se perdio|se quemo|se mocho|se descompuso|se da\u00f1o|se dano|aparecio|lloro|se cayo|me cayo)\w*\b", t)):
+        suj = re.search(r"\b(?:mi|mis)\s+([a-z\u00f1]+)", t)
+        sujeto = suj.group(1) if suj else "eso"
+        return random.choice([f"\u00a1Uy! \u00bfEsta todo bien con tu {sujeto}? Cu\u00e9ntame que pas\u00f3 exactamente y en qu\u00e9 te puedo ayudar.",
+                              f"Vaya historia con tu {sujeto}. \u00bfQue paso despues? Aqui estoy si quieres desahogarte o buscar solucion.",
+                              f"\u00bfEn serio? Con tu {sujeto} esas cosas sorprenden. \u00bfComo vas tu con todo eso?"])
+    return None
+
+
 def responder(pregunta, historial=None, verbose=False, evitar=(), **_):
     c = cargar()
     t0 = sin_acentos(pregunta.lower()).strip()
@@ -750,6 +808,9 @@ def responder(pregunta, historial=None, verbose=False, evitar=(), **_):
         tema = siguiente_tema() if random.random() < 0.5 else ""
         return _cerrar(arreglar((ack + " " + tema).strip()))
     estado["espera"] = False
+    # reacciones a situaciones nuevas (hambre de la IA, planes, historias)
+    r = reaccionar(pregunta)
+    if r: return _cerrar(arreglar(r))
     # plantillas vivas: patrones con huecos que responden variantes no vistas
     pl = plantillas(pregunta)
     if pl: return _cerrar(pl)

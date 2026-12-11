@@ -1,114 +1,166 @@
 # -*- coding: utf-8 -*-
 """
 Lonk 1 - el coordinador del equipo.
-Recibe un texto, decide a que modelo corresponde y lo manda:
-  - IA_A 11.1 kila : dialogos, charla, emociones, planes, herramientas exactas (mate)
-  - IA_B 5.1 kion  : conocimiento general del mundo (espacio, historia, mitologia,
-                     religion, paises, animales, empresas, agencias, IA, mate grande)
+Recibe un texto, decide a qué modelo corresponde y lo manda:
+  - IA_A 11.1 kila : diálogos, charla, emociones, planes, herramienta exacta (mate)
+  - IA_B 5.1 kion  : conocimiento general del mundo (espacio, historia, mitología,
+                     religión, países, animales, empresas, agencias, IA, mate grande)
 No los une ni los fusiona: los hace trabajar en equipo, cada uno en lo suyo.
+Solo hay UN modelo en memoria a la vez: al cambiar, el otro se libera de verdad.
+La memoria personal de la charla (nombre, edad, lugar, gustos) sobrevive a los cambios.
 """
-import os, re, sys, argparse
+import os, re, sys, json, gc, argparse
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
+MEMORIA_SESION = os.path.join(AQUI, 'memoria_sesion.json')
+
+def _ruta_motor(nombre):
+    """IA_A e IA_B viven junto a lonk1/ (repo) o dentro de lonk1/ (portátil)."""
+    local = os.path.join(AQUI, nombre)
+    return local if os.path.isdir(local) else os.path.normpath(os.path.join(AQUI, '..', nombre))
+
+# ---------------- enrutador ----------------
+RELLENOS = r"(?:(?:oye|dime|mira|a ver|perd[oó]n|hey|ey|disculpa|buenas|hola|por favor|necesito|quiero saber|sabes|podr[ií]as|me puedes decir|tu que sabes de|seg[uú]n t[uú])\s+)*"
 
 PATRONES_CONOCIMIENTO = [
-    r'^(que|cual|cuales|quien|quienes|cuanto|cuantos|cuanta|cuantas|donde|cuando|como se dice|'
-    r'en que año|en que ano|en que siglo|en que continente|hablame de|cuentame sobre|hblame|'
-    r'define|explica que|sabes que es|que significa|por que|porque)\b',
+    r'^\s*' + RELLENOS + r'(que|cu[aá]l(?:es)?|qui[eé]n(?:es)?|cu[aá]nto(?:s|a|as)?|d[oó]nde|cu[aá]ndo|c[oó]mo se dice|en que (a[nñ]o|siglo|continente|parte)|define|explica(?:me)? (?:que|qu[eé])|sabes (?:que|qu[eé]) es|que (?:significa|quiere decir)|por (?:que|qu[eé])|hablame de|cuentame (?:de|sobre|que)|hblame)\b',
     r'\b(planeta|estrella|galaxia|universo|sistema solar|cometa|asteroide|agujero negro|luna de|'
-    r'mitologia|dios(es)? de|religion|biblia|coran|buda| hindu|'
-    r'pais|capital|continente|oceano|frontera|moneda|idioma|'
-    r'guerra|imperio|historia|civilizacion|invento|descubrio|revolucion|independencia|'
-    r'empresa|fund(o|aron)|agencia|nasa|onu|unesco|fmi|'
-    r'elemento|simbolo|numero atomico|por ciento|porciento|raiz|'
-    r'mamifero|ave |reptil|anfibio|insecto|crustaceo|molusco|raza de|especie|'
-    r'reino de la naturaleza|clasificacion|transformer|red neuronal|inteligencia artificial|machine learning)\b',
+    r'fotos[ií]ntesis|[aá]tomo|celula|gravedad|evoluci[oó]n|adn|dna|qu[ií]mica|biolog[ií]a|f[ií]sica|astronom[ií]a|geograf[ií]a|volc[aá]n|terremoto|ecosistema|dinosaurio|algoritmo|internet|'
+    r'mitolog[ií]a|dios(es)? de|religi[oó]n|biblia|cor[aá]n|buda|hind[uú]|'
+    r'pa[ií]s(?:es)?|capital|continente|oc[eé]ano|frontera|moneda|idioma|bandera|'
+    r'guerra|imperio|historia|civilizaci[oó]n|invento|descubri[oó]|revoluci[oó]n|independencia|vikingos|farao[nó]n|'
+    r'empresa|fund(o|aron)|agencia|nasa|onu|unesco|fmi|ceo|'
+    r'elemento|s[ií]mbolo|n[uú]mero at[oó]mico|por ciento|porciento|ra[ií]z cuadrada|'
+    r'mam[ií]fero|ave |reptil|anfibio|insecto|crust[aá]ceo|molusco|raza de|especie|vertebrado|'
+    r'reino de la naturaleza|clasificaci[oó]n|transformer|red neuronal|inteligencia artificial|machine learning|ia generativa)\b',
 ]
 PATRONES_DIALOGO = [
-    r'^(hola|holi|holis|buenas|buenos dias|buenas tardes|buenas noches|hey|ey|que tal|que onda|como estas|como estas\?|como te va|que haces|charlamos|hablamos)\b',
-    r'\b(me llamo|mi nombre es|soy \w+ y|tengo \d+ anos|tengo \w+ anos|vivo en|mi (hermano|hermana|mama|papa|tio|tia|primo|prima|abuelo|abuela|perro|gato|mascota)|mi cumpleanos|me siento|estoy (triste|feliz|content|cansad|enojad|nervios|emocion)|me gusta|me encanta|me duele)\b',
-    r'^(gracias|adios|chao|chau|hasta luego|te quiero|eres genial|quien eres|como te llamas|que eres)\b',
-    r'\b(vamos a|ire a|voy a la|voy al|planeo|planeamos|el fin de semana|el sabado|el domingo|salgamos)\b',
+    r'^\s*(hola|holi|holis|holaa+|buenas|buenos d[ií]as|buenas tardes|buenas noches|hey|ey|que tal|que onda|como estas|c[oó]mo est[aá]s|como te va|que haces|charlamos|hablamos|que tal tu d[ií]a)\b',
+    r'\b(me llamo|mi nombre es|me dicen|soy \w+ y|tengo \d+ a[nñ]os|vivo en|soy de|mi (hermano|hermana|mam[aá]|pap[aá]|t[ií]o|t[ií]a|primo|prima|abuelo|abuela|gato|gata|perro|perra|mascota|conejo)|mi cumplea[nñ]os|me siento|me duele|me gusta|me encanta|amo)\b',
+    r'\b(estoy|me siento|me encuentro) ?(triste|feliz|content[oa]|cansad[oa]|enojad[oa]|nervios[oa]|emocionad[oa]|estresad[oa]|aburrid[oa]|mal|fatal|genial|de (buen|mal) humor)\b',
+    r'\b(tienes|tenes|ten[eé]is)\s+(hambre|sue[nñ]o|sed|fr[ií]o|calor|miedo)\b',
+    r'\b(como te fue|c[oó]mo te fue|como amaneciste|como va todo|como te sientes|como estuvo tu d[ií]a|que hiciste hoy)\b',
+    r'\b(que quieres|que hacemos|que te gustaria|que podriamos|que planes?|que se te antoja)\b.*\b(s[aá]bado|domingo|ma[nñ]ana|hoy|tarde|noche|fin de semana|el finde|lunes|martes|mi[eé]rcoles|jueves|viernes)\b',
+    r'^(gracias|adi[oó]s|chao|chau|hasta luego|te quiero|eres genial|qui[eé]n eres|c[oó]mo te llamas|que eres|c[uú]entame un chiste|dame un dato|una adivinanza)\b',
+    r'\b(vamos a|ire a|voy a la|voy al|planeo|planeamos|el fin de semana|el s[aá]bado|el domingo|salgamos|me invitaron)\b',
 ]
 PATRONES_MATE = re.compile(
     r'(cuanto es|cuanto da|calcula|suma|resta|multiplica|divide|resultado de)?\s*'
     r'(-?\d+([.,]\d+)?)\s*(\+|mas|-|menos|\*|x|por|/|entre|dividido)\s*(-?\d+([.,]\d+)?)', re.I)
+MATE_PALABRAS = re.compile(
+    r'\b(cuanto es|cuanto da|suma|resta|multiplica|divide|resultado de)\b.*\b'
+    r'(cero|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|'
+    r'dieciseis|diecisiete|dieciocho|diecinueve|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|'
+    r'ochenta|noventa|ciento|doscientos|trescientos|cuatrocientos|quinientos|seiscientos|setecientos|'
+    r'ochocientos|novecientos|mil)\b.*\b(mas|menos|por|entre)\b', re.I)
 
 def clasificar(texto):
     t = texto.strip().lower()
     m = PATRONES_MATE.search(t)
     if m and ('cuanto' in t or 'calcula' in t or 'suma' in t or 'resta' in t
               or 'multiplica' in t or 'divide' in t or t.startswith(m.group(0).strip())):
-        return 'ia_a', 'herramienta matematica exacta de IA_A'
+        return 'ia_a', 'herramienta matemática exacta'
+    if MATE_PALABRAS.search(t):
+        return 'ia_a', 'herramienta matemática exacta'
     for p in PATRONES_DIALOGO:
-        if re.search(p, t):
+        if re.search(p, t, re.I):
             return 'ia_a', 'es charla o vida personal'
     for p in PATRONES_CONOCIMIENTO:
-        if re.search(p, t):
-            return 'ia_b', 'es busqueda de conocimiento'
-    if t.endswith('?'):
+        if re.search(p, t, re.I):
+            return 'ia_b', 'es búsqueda de conocimiento'
+    if t.rstrip().endswith('?') or t.rstrip().endswith('¿'):
         return 'ia_b', 'pregunta abierta -> conocimiento'
-    return 'ia_a', 'conversacion general'
+    return 'ia_a', 'conversación general'
 
+# ---------------- carga exclusiva: un modelo a la vez ----------------
 _ENG = {}
-def responder(texto, verbose=False, temp_b=0.6):
-    modelo, razon = clasificar(texto)
+_ACTUAL = None
+
+def _descargar_actual():
+    """Suelta de verdad el motor en memoria: caches + módulo + gc."""
+    global _ACTUAL
+    for k in list(_ENG):
+        eng = _ENG.pop(k)
+        lib = getattr(eng, 'liberar', None)
+        if lib:
+            try: lib()
+            except Exception: pass
+        sys.modules.pop('IA_A', None)
+        sys.modules.pop('IA_B', None)
+    gc.collect()
+    _ACTUAL = None
+
+def _guardar_memoria():
+    eng = _ENG.get('ia_a')
+    if eng is not None and hasattr(eng, 'guardar_memoria'):
+        try: eng.guardar_memoria(MEMORIA_SESION)
+        except Exception: pass
+
+def _cargar(modelo):
+    """Carga el modelo pedido; si hay otro en RAM, lo libera primero (pico de RAM controlado)."""
+    global _ACTUAL
+    if _ACTUAL == modelo and modelo in _ENG:
+        return _ENG[modelo]
+    _guardar_memoria()
+    _descargar_actual()
+    sys.path.insert(0, _ruta_motor('IA_A' if modelo == 'ia_a' else 'IA_B'))
+    eng = __import__('IA_A' if modelo == 'ia_a' else 'IA_B')
+    _ENG[modelo] = eng
+    if modelo == 'ia_a' and hasattr(eng, 'restaurar_memoria') and os.path.exists(MEMORIA_SESION):
+        try: eng.restaurar_memoria(MEMORIA_SESION)
+        except Exception: pass
+    _ACTUAL = modelo
+    return eng
+
+def memoria_activa():
+    return _ACTUAL
+
+def responder_1(texto, temp_b=0.5):
+    """Responde solo con el texto (la interfaz no anuncia modelos)."""
+    modelo, _ = clasificar(texto)
+    eng = _cargar(modelo)
     if modelo == 'ia_a':
-        if 'ia_a' not in _ENG:
-            sys.path.insert(0, os.path.join(AQUI, 'IA_A'))
-            import IA_A as ia_a
-            _ENG['ia_a'] = ia_a
-        eng = _ENG['ia_a']
         r = eng.responder(texto)
+        _guardar_memoria()
+    else:
+        r = eng.responder(texto, temp=temp_b)
+    return r
+
+def responder(texto, verbose=False, temp_b=0.5):
+    """Responde y reporta qué modelo atendió (para pruebas)."""
+    modelo, razon = clasificar(texto)
+    eng = _cargar(modelo)
+    if modelo == 'ia_a':
+        r = eng.responder(texto)
+        _guardar_memoria()
         nombre = 'IA_A 11.1 kila'
     else:
-        if 'ia_b' not in _ENG:
-            sys.path.insert(0, os.path.join(AQUI, 'IA_B'))
-            import IA_B as ia_b
-            _ENG['ia_b'] = ia_b
-        eng = _ENG['ia_b']
         r = eng.responder(texto, temp=temp_b)
         nombre = 'IA_B 5.1 kion'
     if verbose:
         print(f'  [lonk -> {nombre} porque {razon}]')
     return r, nombre, razon
 
-def chat():
-    print('=' * 56)
-    print('  LONK 1 · coordinador del equipo')
-    print('  IA_A 11.1 kila (dialogos)  +  IA_B 5.1 kion (conocimiento)')
-    print('=' * 56)
-    print("Escribe 'salir' para terminar · 'reset' limpia la memoria de IA_A\n")
-    while True:
-        try:
-            t = input('tu> ').strip()
-        except (EOFError, KeyboardInterrupt):
-            print()
-            break
-        if not t:
-            continue
-        if t.lower() in ('salir', 'exit', 'quit'):
-            break
-        if t.lower() == 'reset':
-            if 'ia_a' in _ENG:
-                _ENG['ia_a'].reset_memoria()
-            print('(memoria de IA_A limpia)\n')
-            continue
-        r, nombre, _ = responder(t, verbose=True)
-        print(f'lonk ({nombre})> {r}\n')
+def reset():
+    """Borra la memoria personal guardada y la del motor activo."""
+    try: os.remove(MEMORIA_SESION)
+    except OSError: pass
+    eng = _ENG.get('ia_a')
+    if eng is not None and hasattr(eng, 'reset_memoria'):
+        try: eng.reset_memoria()
+        except Exception: pass
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('modo', nargs='?', default='chat')
     ap.add_argument('texto', nargs='*')
-    ap.add_argument('--temp-b', type=float, default=0.6)
+    ap.add_argument('--temp-b', type=float, default=0.5)
     args = ap.parse_args()
     if args.modo == 'chat':
+        from interfaz import chat
         chat()
     elif args.modo == 'decir':
-        t = ' '.join(args.texto)
-        r, nombre, _ = responder(t, verbose=True, temp_b=args.temp_b)
-        print(f'[{nombre}] {r}')
+        print(responder_1(' '.join(args.texto), temp_b=args.temp_b))
     elif args.modo == 'clasificar':
         for t in args.texto:
             m, razon = clasificar(t)

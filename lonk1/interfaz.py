@@ -2,7 +2,7 @@
 """
 Lonk 1 - interfaz de terminal (ANSI puro, sin dependencias).
 Funciona en cualquier terminal: Termux, bash, zsh, Windows Terminal...
-Comandos interactivos: /ayuda /modelos /pruebas /clasificar /reset /salir
+Comandos interactivos: /ayuda /pruebas /clasificar /reset /salir
 """
 import os, re, sys, time, shutil, threading, itertools
 
@@ -27,18 +27,17 @@ def grad(lineas, ini=51, fin=213):
     return out
 
 ARTE = r"""
- ██╗      ██████╗ ███╗   ██╗██╗  ██╗     ██████╗
- ██║     ██╔═══██╗████╗  ██║██║ ██╔╝    ██╔════╝
- ██║     ██║   ██║██╔██╗ ██║█████╔╝     ██║  ███╗
- ██║     ██║   ██║██║╚██╗██║██╔═██╗     ██║   ██║
- ███████╗╚██████╔╝██║ ╚████║██║  ██╗    ╚██████╔╝
- ╚══════╝ ╚═════╝ ╚═╝  ╚═══╝╚═╝  ╚═╝     ╚═════╝
+ ██╗      ██████╗ ███╗   ██╗██╗  ██╗   ██╗
+ ██║     ██╔═══██╗████╗  ██║██║ ██╔╝  ███║
+ ██║     ██║   ██║██╔██╗ ██║█████╔╝  ╚██║
+ ██║     ██║   ██║██║╚██╗██║██╔═██╗   ██║
+ ███████╗╚██████╔╝██║ ╚████║██║  ██╗   ██║
+ ╚══════╝ ╚═════╝ ╚═╝  ╚═══╝╚═╝  ╚═╝   ╚═╝
 """.strip('\n').split('\n')
 
 INFO = [
-    '  el coordinador de tu equipo de IA',
-    '  IA_A 11.1 kila · diálogos y herramientas',
-    '  IA_B 5.1 kion · conocimiento del mundo',
+    '  tu equipo de IA en un solo chat',
+    '  escribe y lonk decide quién te responde',
 ]
 
 def banner():
@@ -47,9 +46,8 @@ def banner():
     for ln in grad(ARTE):
         print('  ' + ln)
     for i, ln in enumerate(INFO):
-        col = (CYAN, VERDE, MAGENTA)[i]
-        print('  ' + c(col, ln))
-    linea = '─' * min(ancho - 4, 62)
+        print('  ' + c(CYAN if i == 0 else GRIS, ln))
+    linea = '─' * min(ancho - 4, 58)
     print('  ' + (c(GRIS, linea) if TTY else linea))
     print('  ' + c(GRIS, "/ayuda comandos · /pruebas batería · /salir terminar"))
     print()
@@ -77,68 +75,48 @@ class Spinner:
         self.stop.set()
         if self.hilo: self.hilo.join()
 
-_ENG = {}
-def responder(texto, temp_b=0.6):
+def responder(texto, temp_b=0.5):
     import lonk1
-    modelo, razon = lonk1.clasificar(texto)
-    if modelo == 'ia_a':
-        if 'ia_a' not in _ENG:
-            sys.path.insert(0, os.path.join(AQUI, 'IA_A'))
-            import IA_A
-            _ENG['ia_a'] = IA_A
-        eng, nombre = _ENG['ia_a'], 'IA_A 11.1 kila'
-        col = CYAN
-    else:
-        if 'ia_b' not in _ENG:
-            sys.path.insert(0, os.path.join(AQUI, 'IA_B'))
-            import IA_B
-            _ENG['ia_b'] = IA_B
-        eng, nombre = _ENG['ia_b'], 'IA_B 5.1 kion'
-        col = MAGENTA
-    with Spinner('lonk consulta a ' + nombre):
+    modelo, _ = lonk1.clasificar(texto)
+    with Spinner('pensando'):
         t0 = time.time()
-        r = eng.responder(texto, temp=temp_b) if modelo == 'ia_b' else eng.responder(texto)
+        r = lonk1.responder_1(texto, temp_b=temp_b)
         dt = time.time() - t0
-    return r, nombre, col, razon, dt
-
-def modelos():
-    print()
-    print('  ' + c('1;96', 'Lonk 1') + c(GRIS, ' — hace trabajar en equipo a:'))
-    print('  ' + c(CYAN, '● IA_A 11.1 kila') + c(GRIS, '   transformer 60.2M · diálogos, memoria, mate exacta'))
-    print('  ' + c(MAGENTA, '● IA_B 5.1 kion') + c(GRIS, '   transformer 30.7M · espacio, historia, países, ciencia'))
-    print()
+    return r, dt
 
 def ayudas():
     print()
-    for cmd, txt in [('/ayuda', 'muestra esta ayuda'), ('/modelos', 'ficha del equipo'),
-                     ('/pruebas', 'corre la batería de pruebas'), ('/clasificar <texto>', 'dice a qué modelo iría'),
-                     ('/reset', 'limpia la memoria personal de IA_A'), ('/salir', 'termina')]:
+    for cmd, txt in [('/ayuda', 'muestra esta ayuda'),
+                     ('/pruebas', 'corre la batería de pruebas'), ('/clasificar <texto>', 'a dónde iría tu texto'),
+                     ('/reset', 'borra lo que recuerde de la charla'), ('/salir', 'termina')]:
         print('  ' + c(AMAR, f'{cmd:<22}') + c(GRIS, txt))
-    print('  ' + c(GRIS, 'cualquier otro texto se convierte en chat con el equipo'))
+    print('  ' + c(GRIS, 'cualquier otro texto se convierte en chat'))
     print()
 
 def pruebas():
     import lonk1
-    from pruebas_lonk import CASOS_RUTA, CASOS_RESPUESTA
+    from pruebas_lonk import CASOS_RUTA, CASOS_RUTA_NUEVA, CASOS_RESPUESTA
     print()
     print('  ' + c('1;93', '── batería de pruebas ──'))
     ok = 0
-    for t, esperado in CASOS_RUTA:
-        m, razon = lonk1.clasificar(t)
+    for t, esperado in CASOS_RUTA + CASOS_RUTA_NUEVA:
+        m, _ = lonk1.clasificar(t)
         bien = m == esperado
         ok += bien
         marca = c(VERDE, '✓') if bien else c(ROJO, '✗')
-        esper = c(CYAN, 'ia_a') if esperado == 'ia_a' else c(MAGENTA, 'ia_b')
+        esper = c(CYAN, 'charla') if esperado == 'ia_a' else c(MAGENTA, 'conocimiento')
         print(f'  {marca} {t[:44]!r:46} -> {esper}')
-    print(f'  enrutamiento: {c(VERDE if ok == len(CASOS_RUTA) else AMAR, f"{ok}/{len(CASOS_RUTA)}")}')
+    total = len(CASOS_RUTA) + len(CASOS_RUTA_NUEVA)
+    print(f'  enrutamiento: {c(VERDE if ok == total else AMAR, f"{ok}/{total}")}')
     ac = 0
-    for t, frags, mod in CASOS_RESPUESTA:
-        r, nombre, col, _, _ = responder(t)
+    for t, frags in CASOS_RESPUESTA:
+        with Spinner('probando'):
+            r = lonk1.responder_1(t)
         rlow = (r or '').lower()
         hit = any(f.lower() in rlow for f in frags)
         ac += hit
         marca = c(VERDE, '✓') if hit else c(AMAR, '?')
-        print(f'  {marca} [{nombre}] {t[:40]}')
+        print(f'  {marca} {t[:44]}')
         print(f'    {c(GRIS, "→")} {str(r)[:100]}')
     print(f'  respuestas: {c(VERDE if ac == len(CASOS_RESPUESTA) else AMAR, f"{ac}/{len(CASOS_RESPUESTA)}")}')
     print()
@@ -154,7 +132,6 @@ def chat():
         bajo = t.lower()
         if bajo in ('/salir', 'salir', 'exit', 'quit'): break
         if bajo == '/ayuda': ayudas(); continue
-        if bajo == '/modelos': modelos(); continue
         if bajo == '/pruebas': pruebas(); continue
         if bajo.startswith('/clasificar'):
             import lonk1
@@ -162,15 +139,15 @@ def chat():
             if q:
                 m, razon = lonk1.clasificar(q)
                 col = CYAN if m == 'ia_a' else MAGENTA
-                print(f'  {c(GRIS, "→")} {c(col, m)} {c(GRIS, "(" + razon + ")")}')
+                print(f'  {c(GRIS, "→")} {c(col, "charla" if m == "ia_a" else "conocimiento")} {c(GRIS, "(" + razon + ")")}')
             print()
             continue
         if bajo == '/reset':
-            if 'ia_a' in _ENG:
-                _ENG['ia_a'].reset_memoria()
-            print('  ' + c(GRIS, '(memoria de IA_A limpia)')); print(); continue
-        r, nombre, col, razon, dt = responder(t)
-        print(f'  {c(col, "● " + nombre)} {c(GRIS, f"· {razon} · {dt:.1f}s")}')
+            import lonk1
+            lonk1.reset()
+            print('  ' + c(GRIS, '(memoria de la charla borrada)')); print(); continue
+        r, dt = responder(t)
+        print(f'  {c(CYAN, "LONK 1")}{c(GRIS, f" · {dt:.1f}s")}')
         print(f'  {r}')
         print()
 
@@ -179,9 +156,8 @@ def main():
     if not args or args[0] == 'chat':
         chat()
     elif args[0] == 'decir':
-        t = ' '.join(args[1:])
-        r, nombre, col, razon, _ = responder(t)
-        print(f'{c(col, nombre)}: {r}')
+        r, _ = responder(' '.join(args[1:]))
+        print(f'{c(CYAN, "LONK 1")}: {r}')
     elif args[0] == 'pruebas':
         banner()
         pruebas()
