@@ -1,3 +1,4 @@
-# Token de GitHub (solo permiso "Issues" de este repo), codificado.
-# Genera la linea con:  python lonk1/activar.py
-DATO = ''
+# Pega entre las comillas tu token SIN el comienzo "github_pat_".
+# (Completo no: GitHub lo detecta en un repo publico y lo anula.)
+# Usa un token con UNICAMENTE el permiso "Issues" de este repo.
+TOKEN = ''

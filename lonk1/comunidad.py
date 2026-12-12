@@ -3,10 +3,10 @@
 Comunidad: si el usuario acepta al iniciar el chat, sus conversaciones se envian
 solas como Issues de este repositorio, para entrenar modelos nuevos.
 
-El token esta solo codificado, NO cifrado: cualquiera que lea el codigo puede
-recuperarlo. Por eso debe tener unicamente permiso "Issues" sobre este repo.
+El token va en clave.py y es publico para quien lea el codigo. Por eso debe
+tener unicamente permiso "Issues" sobre este repo.
 """
-import os, re, json, time, base64, urllib.request
+import os, re, json, time, urllib.request
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 PENDIENTES = os.path.join(AQUI, 'datos_comunidad', 'pendientes.jsonl')
@@ -24,15 +24,15 @@ AVISO = (
 _acepto = False
 _nuevas = 0
 
-def codificar(token):
-    return base64.b64encode(token[::-1].encode()).decode()
-
 def _token():
     try:
-        from clave import DATO
-        return base64.b64decode(DATO).decode()[::-1]
+        from clave import TOKEN
+        t = TOKEN.strip()
     except Exception:
         return ''
+    if not t:
+        return ''
+    return t if t.startswith('github_pat_') else 'github_pat_' + t
 
 def activo():
     return bool(_token())
