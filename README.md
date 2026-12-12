@@ -121,4 +121,4 @@ datasets/  corpus de entrenamiento (v5, v6 y diálogos nuevos)
 
 ## Licencia
 
-MIT — ver [LICENSE](LICENSE).
+Licencia propia (no comercial, sin copia ni modificación) — ver [LICENSE](LICENSE).

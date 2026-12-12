@@ -1,21 +1,33 @@
-MIT License
-
+LICENCIA DE LONK 1
 Copyright (c) 2026 juniorguardia83-cloud
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+AVISO: Esto no es una licencia de codigo abierto. Es una licencia
+propietaria con permisos limitados.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. USO PERMITIDO
+   Puedes usar este software y los modelos incluidos (IA_A e IA_B,
+   incluyendo sus pesos) en proyectos cerrados o privados y para tu
+   propio uso.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. PROHIBIDO COPIAR Y MODIFICAR
+   No esta permitido copiar, modificar, adaptar ni crear obras
+   derivadas del codigo fuente, de los modelos ni de sus pesos.
+
+3. PROHIBIDO REPUBLICAR
+   No esta permitido republicar ni redistribuir este software, sus
+   modelos ni sus pesos, de forma total o parcial, en ningun sitio ni
+   formato.
+
+4. VENTA Y USO COMERCIAL
+   Cualquier uso comercial, incluida la venta del software o de los
+   modelos, requiere permiso previo del dueno. Contacta con
+   juniorguardia83-cloud a traves de GitHub para acordarlo.
+
+5. SIN GARANTIA NI RESPONSABILIDAD
+   ESTE SOFTWARE SE PROPORCIONA "TAL CUAL", SIN GARANTIA DE NINGUN
+   TIPO, EXPRESA O IMPLICITA. EL DUENO NO SE HACE RESPONSABLE DE
+   NINGUN DANIO, FALLO O PERDIDA QUE RESULTE DEL USO DEL SOFTWARE, NI
+   EN USO PRIVADO NI ANTE INTENTOS DE PLAGIO. AL USAR ESTE SOFTWARE,
+   ACEPTAS ESTOS TERMINOS.
+
+Todo uso no permitido explicitamente en esta licencia esta prohibido.
