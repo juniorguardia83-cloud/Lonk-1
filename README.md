@@ -50,7 +50,27 @@ cd lonk1
 python interfaz.py         # chat con banner LONK 1, colores y spinner
 ```
 
-Comandos dentro del chat: `/ayuda` `/pruebas` `/clasificar <texto>` `/reset` `/salir`.
+Comandos dentro del chat: `/ayuda` `/pruebas` `/clasificar <texto>` `/reset` `/subir` `/salir`.
+
+### Charlas autorizadas (entrenamiento futuro)
+
+Al iniciar la sesión, Lonk 1 pregunta si autorizas que tu charla se use para
+entrenar al modelo en el futuro:
+
+- Si respondes **si**, lo que hables (nombre, apellidos, gustos, planes...) se
+  guarda en `lonk1/charlas_autorizadas.jsonl` en tu dispositivo.
+- **Siempre se borran antes de guardar: DNI/NIE, direcciones y números de
+  tarjeta** (sustituidos por `[dato protegido]`).
+- Si respondes **no**, no se guarda nada de esa sesión.
+- Para subir las charlas guardadas al repo (`datasets/charlas/`):
+
+```bash
+export GITHUB_TOKEN=tu_token_de_github   # solo en memoria, nunca se escribe en archivos
+python interfaz.py subir
+```
+
+Al terminar una sesión autorizada, si la variable `GITHUB_TOKEN` está puesta,
+la subida se intenta automáticamente. El archivo local se vacía tras subir.
 
 ```bash
 python interfaz.py decir "cuanto es 23 mas 45"
