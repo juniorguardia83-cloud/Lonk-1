@@ -18,7 +18,7 @@ DESTINO = 'datasets/charlas'
 # ---------------- filtros de datos sensibles ----------------
 _RE_DNI = re.compile(r'\b\d{8}[A-HJ-NP-TV-Z]\b', re.I)
 _RE_NIE = re.compile(r'\b[XYZ]\d{7}[A-HJ-NP-TV-Z]\b', re.I)
-_RE_TARJETA = re.compile(r'\b(?:\d[ -]?){13,19}\b')
+_RE_TARJETA = re.compile(r'\b(?:\d[ -]?){12,18}\d\b')
 _RE_DIR = re.compile(
     r'\b(calle|c/|avenida|avda|av\.|plaza|carrera|paseo|camino|jiron|jr\.)\s'
     r'[^,;.]{0,40}?\s(n[ºo.]?\s*\d+|\d{1,5})\b', re.I)
