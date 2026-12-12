@@ -47,6 +47,30 @@ En la interfaz solo se ve **LONK 1**: los modelos trabajan por detrás.
     recuperación exacta de ~700k diálogos + herramienta matemática exacta.
   - IA_B es 100 % red neuronal: genera con su transformer, sin plantillas.
 
+## Cómo instalar Lonk 1
+
+En **Termux** (celular Android):
+
+```bash
+pkg update
+pkg install git python python-numpy
+git clone --depth 1 https://github.com/juniorguardia83-cloud/Lonk-1
+cd Lonk-1
+python lonk1/interfaz.py
+```
+
+En **computadora** (con Git y Python instalados):
+
+```bash
+git clone --depth 1 https://github.com/juniorguardia83-cloud/Lonk-1
+cd Lonk-1
+pip install numpy
+python lonk1/interfaz.py
+```
+
+La descarga es de unos 200 MB. Para volver a abrirlo: `cd Lonk-1` y
+`python lonk1/interfaz.py`. Para actualizarlo: `git pull`.
+
 ## Uso en cualquier terminal (Termux, bash, zsh, Windows Terminal…)
 
 ```bash
