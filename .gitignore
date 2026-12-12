@@ -4,3 +4,4 @@ IA_A/IA_A.npz
 lonk1/memoria_sesion.json
 *.ckpt
 *.pt
+lonk1/datos_comunidad/
