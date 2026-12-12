@@ -122,7 +122,9 @@ def pruebas():
     print()
 
 def chat():
+    import comunidad
     banner()
+    comunidad.preguntar()
     while True:
         try:
             t = input(c(CYAN, '  tú') + c(GRIS, ' › ') if TTY else 'tu> ').strip()
@@ -150,6 +152,9 @@ def chat():
         print(f'  {c(CYAN, "LONK 1")}{c(GRIS, f" · {dt:.1f}s")}')
         print(f'  {r}')
         print()
+        import lonk1
+        comunidad.registrar(t, r, lonk1.clasificar(t)[0])
+    comunidad.enviar()
 
 def main():
     args = sys.argv[1:]
