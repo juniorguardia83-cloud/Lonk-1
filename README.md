@@ -4,20 +4,15 @@
 sin fusionarlos: decide a qué modelo corresponde cada texto y se lo pasa a ese único.
 En la interfaz solo se ve **LONK 1**: los modelos trabajan por detrás.
 
+## Instalación (un comando para cualquier terminal)
+
+Funciona igual en PC (Windows, macOS, Linux) y en Android con Termux:
+
+```bash
+git clone https://github.com/juniorguardia83-cloud/Lonk-1.git && cd Lonk-1/lonk1 && pip install numpy && python interfaz.py
 ```
-                          ┌────────────────────┐
-      tu texto ────────►  │      LONK 1        │
-                          │  (enrutador)       │
-                          └────────┬──┬────────┘
-                     charla /      │      │  conocimiento
-                     mate          ▼      ▼  del mundo
-                    ┌─────────────┐  ┌─────────────┐
-                    │ IA_A         │  │ IA_B         │
-                    │ 11.1 kila    │  │ 5.1 kion     │
-                    │ 60.2M params │  │ 30.7M params │
-                    │ int8 (60 MB) │  │ float16 (59MB)│
-                    └─────────────┘  └─────────────┘
-```
+
+En Termux, si aún no tienes Python, instálalo primero con `pkg install python`.
 
 | Modelo | Rol | Arquitectura | Parámetros | Peso |
 |---|---|---|---|---|
