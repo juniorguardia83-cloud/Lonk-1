@@ -119,6 +119,14 @@ datasets/  corpus de entrenamiento (v5, v6 y diálogos nuevos)
 - Python 3.8+ y NumPy. Sin GPU: todo corre en CPU, incluso en un teléfono.
 - En Termux: `pkg install python && pip install numpy`.
 
+## Comunidad (opcional)
+
+Al iniciar el chat se pregunta si aceptas compartir la conversación. Si
+respondes **si**, se envía sola como Issue **público** de este repositorio para
+entrenar modelos, incluidos nombres y apellidos. Se ocultan correos, enlaces,
+contraseñas escritas como tales y números largos, pero el filtro puede fallar.
+Si respondes **no**, no se guarda ni se envía.
+
 ## Licencia
 
 MIT — ver [LICENSE](LICENSE).
