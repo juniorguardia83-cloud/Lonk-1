@@ -107,7 +107,7 @@ Sin colores ni TTY la interfaz degrada a texto plano automáticamente.
 ## Estructura
 
 ```
-lonk1/     interfaz de terminal + enrutador + pruebas
+lonk1/     interfaz de terminal + enrutador + pruebas + comunidad
 IA_A/      motor, pesos int8, tokenizadores, diálogos
 IA_B/      motor NumPy, pesos float16, vocabulario
 train/     scripts de entrenamiento y generación de datos
@@ -118,6 +118,29 @@ datasets/  corpus de entrenamiento (v5, v6 y diálogos nuevos)
 
 - Python 3.8+ y NumPy. Sin GPU: todo corre en CPU, incluso en un teléfono.
 - En Termux: `pkg install python && pip install numpy`.
+
+## Comunidad: Lonk mejora con tus conversaciones (opt-in)
+
+La primera vez que abres el chat se te pregunta **una sola vez** si quieres
+ayudar a mejorar Lonk-1. Si autorizas, no tienes que hacer nada más:
+
+1. Cada conversación se guarda **en tu equipo** (`lonk1/datos_comunidad/`).
+   Nada sale de ahí sin anonimizar.
+2. Antes de salir del equipo TODO se limpia: correos, teléfonos, URLs, edades,
+   nombres ("me llamo X" y también el nombre en frases posteriores, gracias a
+   una lista de nombres ya vistos) y lugares ("vivo en X").
+3. Cada **10 conversaciones nuevas** el envío se dispara **solo**:
+   - camino normal: se abre tu navegador con un issue de GitHub ya rellenado
+     (en Termux usa `termux-open-url`) y tu único paso es presionar Submit;
+   - si exportas `GITHUB_TOKEN` (tu propio token con permiso de issues),
+     el issue se crea vía API sin abrir nada — cero interacción.
+4. Todo se puede controlar: `/auto off` apaga el envío automático,
+   `/datos` muestra el estado, `/enviar` fuerza el envío y `/borrar_datos`
+   borra todo el registro local.
+
+Tratamiento de datos conforme a la Ley N° 29733 (Perú): consentimiento
+informado, finalidad declarada (solo mejorar los modelos) y retirada del
+consentimiento en cualquier momento.
 
 ## Licencia
 
