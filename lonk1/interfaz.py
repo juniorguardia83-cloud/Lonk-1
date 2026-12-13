@@ -18,12 +18,15 @@ def c(code, s):
 
 CYAN, VERDE, AMAR, MAGENTA, ROJO, GRIS = '96', '92', '93', '95', '91', '90'
 
-def grad(lineas, ini=51, fin=213):
+# degradado suave de celeste a rosado (colores de 256)
+PALETA = (51, 45, 39, 75, 111, 147, 183, 213)
+
+def grad(lineas):
     out = []
-    n = max(1, len(lineas) - 1)
+    n = len(lineas)
     for i, ln in enumerate(lineas):
-        col = int(ini + (fin - ini) * i / n)
-        out.append(c(f'{col};1', ln) if TTY else ln)
+        col = PALETA[i * len(PALETA) // n]
+        out.append(c(f'38;5;{col};1', ln) if TTY else ln)
     return out
 
 ARTE = r"""
@@ -45,22 +48,17 @@ UNO = r"""
 """.strip('\n').split('\n')
 
 DELFIN = r"""
-             ████╗
-             ╚█████╗
-          ████████████╗
-       █████████████████╗
-     ████████████████████╗
-    ██████████████████•████╗
-   ████████████████████████║
-   ██████║══════██████████████╗
-  █████║═╝      █████║════████║
-  ████║╝        ╚═███║    ╚═══╝
-  ███║╝           ╚██║
-  ███║             ╚═╝
-███████╗
-███║███║
-██║╝╚██║
-╚═╝  ╚═╝
+       ██╗
+       ███╗
+    ████████╗
+  ██████████║
+ ██████•██████╗
+ ███║══███║═██║
+ ██║╝  ╚██║ ╚═╝
+ ██║    ╚═╝
+████╗
+██║██╗
+╚═╝╚═╝
 """.strip('\n').split('\n')
 
 INFO = [
@@ -74,16 +72,17 @@ def banner():
     largo = max(map(len, ARTE))
     ancho_delfin = max(map(len, DELFIN))
     nombre = [ln.ljust(largo) for ln in ARTE] + [' ' + ln.center(largo - 1) for ln in UNO]
-    if ancho >= largo + ancho_delfin + 4:      # cabe: delfin al lado
-        alto = max(len(nombre), len(DELFIN))
-        izq = nombre + [' ' * largo] * (alto - len(nombre))
-        der = DELFIN + [''] * (alto - len(DELFIN))
-        lineas = [a + '  ' + b for a, b in zip(izq, der)]
-    else:                                       # pantalla angosta: delfin arriba
+    if ancho >= largo + ancho_delfin + 2:      # al costado, a media altura
+        arriba = (len(nombre) - len(DELFIN)) // 2
+        der = [''] * arriba + DELFIN
+        der += [''] * (len(nombre) - len(der))
+        lineas = [a + ' ' + b for a, b in zip(nombre, der)]
+    else:                                       # pantalla angosta: en medio
         margen = ' ' * ((largo - ancho_delfin) // 2)
-        lineas = [margen + ln for ln in DELFIN] + nombre
+        k = len(ARTE)
+        lineas = nombre[:k] + [margen + ln for ln in DELFIN] + nombre[k:]
     for ln in grad([x.rstrip() for x in lineas]):
-        print('  ' + ln)
+        print(' ' + ln)
     for i, ln in enumerate(INFO):
         print('  ' + c(CYAN if i == 0 else GRIS, ln))
     linea = '─' * min(ancho - 4, 58)
