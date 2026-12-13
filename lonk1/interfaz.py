@@ -35,8 +35,27 @@ ARTE = r"""
  ╚══════╝ ╚═════╝ ╚═╝  ╚═══╝╚═╝  ╚═╝
 """.strip('\n').split('\n')
 
-DELFIN = '🐬'
-NUMERO = '1'   # va pequeño, debajo del nombre
+UNO = r"""
+ ██╗
+███║
+╚██║
+ ██║
+ ██║
+ ╚═╝
+""".strip('\n').split('\n')
+
+DELFIN = r"""
+         ██╗
+        ███║
+     ████████╗
+   ████████████╗
+  ███████║██║████╗
+  ███║═══██████████╗
+  ██║╝   ╚══██║════╝
+██████╗     ╚═╝
+██║═██║
+╚═╝ ╚═╝
+""".strip('\n').split('\n')
 
 INFO = [
     '  tu equipo de IA en un solo chat',
@@ -46,10 +65,16 @@ INFO = [
 def banner():
     ancho = shutil.get_terminal_size((60, 20)).columns
     print()
-    largo = max(len(ln) for ln in ARTE)
-    for i, ln in enumerate(grad(ARTE)):
-        print('  ' + ln + ('  ' + DELFIN if i == 2 else ''))
-    print('  ' + c('1;' + CYAN, NUMERO.center(largo).rstrip()))
+    largo = max(map(len, ARTE))
+    ancho_delfin = max(map(len, DELFIN))
+    nombre = [ln.ljust(largo) for ln in ARTE] + [' ' + ln.center(largo - 1) for ln in UNO]
+    if ancho >= largo + ancho_delfin + 4:      # cabe: delfin al lado
+        lineas = [n + '  ' + (DELFIN[i] if i < len(DELFIN) else '') for i, n in enumerate(nombre)]
+    else:                                       # pantalla angosta: delfin arriba
+        margen = ' ' * ((largo - ancho_delfin) // 2)
+        lineas = [margen + ln for ln in DELFIN] + nombre
+    for ln in grad([x.rstrip() for x in lineas]):
+        print('  ' + ln)
     for i, ln in enumerate(INFO):
         print('  ' + c(CYAN if i == 0 else GRIS, ln))
     linea = '─' * min(ancho - 4, 58)
