@@ -40,8 +40,11 @@ Descarga lo nuevo y abre la interfaz. En PC, si `python` no existe, usa `python3
 
 | Modelo | Rol | Arquitectura | Parámetros | Peso |
 |---|---|---|---|---|
-| **IA_A 11.1 kila** | diálogos, memoria personal, emociones, planes, matemática exacta | Transformer estilo LLaMA (RMSNorm, RoPE, SwiGLU, GQA 8q/4kv, 8+8 capas, d=512) | 60,235,776 | int8 ≈ 60 MB |
-| **IA_B 5.1 kion** | conocimiento general: espacio, historia, mitología, religión, países, animales, agencias, empresas, IA | Transformer NumPy puro con backprop manual (encoder 5 / decoder 7, D=320, H=4) | 30,719,542 | float16 ≈ 59 MB |
+| **IA_A 11.2 kila** | diálogos, memoria personal, emociones, planes, matemática exacta, creatividad | Transformer estilo LLaMA (RMSNorm, RoPE, SwiGLU, GQA 8q/4kv, 11+11 capas, d=576) | 96,264,192 | int8 comprimido ≈ 87 MB |
+| **IA_B 5.2 kion** | conocimiento general: espacio, historia, mitología, religión, países, animales, agencias, empresas, IA, matemática en palabras | Transformer NumPy puro con backprop manual (encoder 7 / decoder 9, D=576, H=4, vocab 22k) | 96,432,816 | int8 comprimido ≈ 85 MB |
+
+Ambos superan los 90 millones de parámetros y los dos van cuantizados a int8
+(antes IA_B iba en float16).
 
 ## Lo que de verdad hace
 
@@ -104,7 +107,46 @@ Sin colores ni TTY la interfaz degrada a texto plano automáticamente.
 - Memoria entre cambios de modelo: ✓ (nombre recordado tras ir y volver).
 - Pico de RAM del proceso completo: **~750 MB** (tope 900 MB).
 
-## Cómo fue entrenado (versión 11.1 / 5.1)
+## Cómo fue entrenado (versión 11.2 / 5.2)
+
+**IA_A 11.2 kila** (`train/prepara_iaa_112.py` + `train/train_iaa_112.py` + `train/gen_datos_v7.py`)
+- Expansión net2net desde la 11.1 (nada se tira): d 512 → 576 respetando la
+  estructura de cabezas GQA/RoPE, 3 capas nuevas por lado (encoder 8 → 11,
+  decoder 8 → 11) inicializadas como identidad (salida cero) para no romper
+  lo aprendido, y embeddings crecidos con el promedio del vocabulario viejo.
+- Tokenización mejorada: BPE ampliado con merges nuevos aprendidos del corpus
+  v7 sin romper los viejos (pregunta 2,000 → 2,629 fusiones; respuesta
+  4,500 → 5,471). Los merges viejos siempre ganan: el texto ya visto se
+  tokeniza igual que antes.
+- Corpus: 448,968 diálogos originales (refuerzo) + **1,193,745 ejemplos
+  nuevos** (familias combinatorias ampliadas con paráfrasis de entrada y
+  familias creativas nuevas: invenciones, sueños, opiniones e hipótesis).
+- Fine-tuning: 4,000 pasos, batch 8, AdamW, lr 1.2e-4 con warmup+cosine,
+  loss final ≈ 0.32. Re-cuantizado a int8 con escala por fila y guardado
+  comprimido (86.8 MB).
+- Más creativa: la deliberación usa temperaturas más altas (0.8/1.0/1.2) y el
+  umbral `gate` bajó de 0.35 a 0.28, así que confía más en su red neuronal
+  antes de decir "no lo sé".
+- Modo RAM bajo: con `IA_A_RAM=bajo` los pesos se quedan en int8 en RAM y se
+  des-cuantizan solo al usarse (cache de 2 matrices): menos memoria, algo más
+  lento.
+
+**IA_B 5.2 kion** (`train/train_iab_52.py` + `train/gen_corpus_v7.py`)
+- Expansión net2net desde la 5.1: D 320 → 576, F 1280 → 2048, encoder 5 → 7,
+  decoder 7 → 9 (capas nuevas con salida cero), vocabulario 20,345 → 22,000
+  palabras aprendidas del corpus v7.
+- Corpus: **1,368,269 ejemplos nuevos** (tablas curadas ×4, países completos,
+  elementos, conversiones, comparaciones, romanos, matemática masiva con
+  números en palabras y paráfrasis) + 150,000 del corpus v5 como refuerzo
+  = 1,518,269 ejemplos de entrenamiento.
+- Fine-tuning: 2,500 pasos, batch 16, Adam manual (mismo esquema del repo),
+  lr 2.5e-4 con warmup+cosine.
+- Ahora también va en **int8** (antes float16): mismo esquema por fila que
+  IA_A, guardado comprimido. Con `IA_B_RAM=bajo` pesa ~1/4 en RAM.
+- Total de ejemplos nuevos de la versión: **2,562,014** (meta: más de 2
+  millones → cumplida).
+
+## Cómo fue entrenado (versiones anteriores 11.1 / 5.1)
 
 **IA_A 11.1 kila** (`train/train_ia_a.py`)
 - Réplica exacta en PyTorch del motor NumPy (dif. máx ~1e-6), de-cuantizado desde int8.

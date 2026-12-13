@@ -1,9 +1,27 @@
-# IA_A 11 kila
+# IA_A 11.2 kila
 
 IA_A es una IA conversacional en español hecha a mano: transformer pequeño que se
 entrena con PyTorch y responde solo con NumPy (ideal para PC modestas, Termux o Android).
 
-La **11 kila** es el salto más grande hasta ahora: **60,2 millones de parámetros** (10 Kila: 38,8M),
+## Novedades de la 11.2 kila
+
+- **96.264.192 parámetros** (11.1: 60,2M): d 512 → 576, 11 encoder + 11 decoder,
+  SwiGLU 1.536, GQA 8q/4kv, RoPE. Expansión net2net desde la 11.1: nada se
+  re-entrena desde cero y las 3 capas nuevas por lado nacen como identidad.
+- **Tokenización mejorada**: BPE 2.629 fusiones (pregunta) y 5.471 (respuesta),
+  aprendidas del corpus v7 sin romper las viejas.
+- **1.642.713 ejemplos** de entrenamiento: 448.968 originales + 1.193.745 nuevos
+  (paráfrasis + familias creativas: invenciones, sueños, opiniones, hipótesis).
+- Pesos **int8 comprimidos** (86,8 MB) y modo **RAM bajo** (`IA_A_RAM=bajo`):
+  pesos int8 en RAM, des-cuantización perezosa con cache de 2 matrices.
+- Deliberación más creativa (temperaturas 0.8/1.0/1.2) y `gate` 0.28: usa más su
+  red neuronal antes de decir "no lo sé".
+
+---
+
+# IA_A 11 kila (historia)
+
+La **11 kila** fue el salto más grande hasta entonces: **60,2 millones de parámetros** (10 Kila: 38,8M),
 **457.722 ejemplos** sin repetidos (10 Kila: 30.431), pesos **cuantizados a int8** (59 MB, 4× menos
 que float32), **plantillas vivas** que responden combinaciones que nunca vio, e identidad nueva.
 

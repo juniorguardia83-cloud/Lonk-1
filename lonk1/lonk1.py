@@ -2,8 +2,8 @@
 """
 Lonk 1 - el coordinador del equipo.
 Recibe un texto, decide a qué modelo corresponde y lo manda:
-  - IA_A 11.1 kila : diálogos, charla, emociones, planes, herramienta exacta (mate)
-  - IA_B 5.1 kion  : conocimiento general del mundo (espacio, historia, mitología,
+  - IA_A 11.2 kila : diálogos, charla, emociones, planes, herramienta exacta (mate)
+  - IA_B 5.2 kion  : conocimiento general del mundo (espacio, historia, mitología,
                      religión, países, animales, empresas, agencias, IA, mate grande)
 No los une ni los fusiona: los hace trabajar en equipo, cada uno en lo suyo.
 Solo hay UN modelo en memoria a la vez: al cambiar, el otro se libera de verdad.
@@ -136,10 +136,10 @@ def responder(texto, verbose=False, temp_b=0.5):
     if modelo == 'ia_a':
         r = eng.responder(texto)
         _guardar_memoria()
-        nombre = 'IA_A 11.1 kila'
+        nombre = 'IA_A 11.2 kila'
     else:
         r = eng.responder(texto, temp=temp_b)
-        nombre = 'IA_B 5.1 kion'
+        nombre = 'IA_B 5.2 kion'
     if verbose:
         print(f'  [lonk -> {nombre} porque {razon}]')
     return r, nombre, razon

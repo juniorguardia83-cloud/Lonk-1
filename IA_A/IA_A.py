@@ -1,9 +1,10 @@
-# IA_A 11.1 Kila: transformer moderno (estilo LLaMA/Gemma) con tokenizador BPE propio.
+# IA_A 11.2 Kila: transformer moderno (estilo LLaMA/Gemma) con tokenizador BPE propio.
 # Arquitectura: RMSNorm pre-norm, RoPE (posiciones rotatorias), SwiGLU y GQA
-# (atencion agrupada), ~58 millones de parametros. Solo necesita numpy para
-# responder; se entrena con entrenar_v12.py y se cuantiza con cuantizar_int8.py.
-# Novedades 11.1 Kila: pesos cuantizados a int8 (4x menos memoria), deliberación
-# (piensa en candidatos antes de responder), identidad nueva y más de 340 mil ejemplos,
+# (atencion agrupada), ~96 millones de parametros. Solo necesita numpy para
+# responder; se entrena con train/train_iaa_112.py y se cuantiza a int8.
+# Novedades 11.2 Kila: pesos cuantizados a int8, deliberacion
+# (piensa en candidatos antes de responder), identidad nueva y más de 1.6 millones
+# de ejemplos, tokenizador BPE ampliado, modo RAM bajo (IA_A_RAM=bajo) y
 # memoria personal de la conversacion, continuidad de dialogo (pools de
 # chistes/datos/adivinanzas/temas) y sugerencias de temas para conversar horas.
 import os, sys, re, json, math, random
@@ -13,7 +14,8 @@ import numpy as np
 DIR = os.path.dirname(os.path.abspath(__file__))
 MAXQ, MAXA = 32, 90
 MAXGEN = 64          # tope de tokens al generar (respuestas mas cortas = mas rapidas)
-VERSION = "11.1 kila"
+VERSION = "11.2 kila"
+RAM_BAJO = os.environ.get("IA_A_RAM", "").lower() in ("bajo", "low", "1", "si", "yes")
 
 # ---- atajos de chat y errores comunes ----
 ATAJOS = {"k": "que", "q": "que", "qes": "que es", "ke": "que", "kiero": "quiero", "qiero": "quiero",
@@ -85,7 +87,7 @@ class BPE:
 
 CAP_FIJO = {"ia": "IA", "ia_a": "IA_A", "python": "Python", "termux": "Termux", "numpy": "NumPy",
             "github": "GitHub", "android": "Android", "wifi": "WiFi", "html": "HTML", "css": "CSS",
-            "sql": "SQL", "pc": "PC", "ia_a_10_kila": "IA_A 10 Kila", "ia_a_11_kila": "IA_A 11 kila", "ia_a_11_1_kila": "IA_A 11.1 kila", "kila": "Kila",
+            "sql": "SQL", "pc": "PC", "ia_a_10_kila": "IA_A 10 Kila", "ia_a_11_kila": "IA_A 11 kila", "ia_a_11_1_kila": "IA_A 11.1 kila", "ia_a_11_2_kila": "IA_A 11.2 kila", "kila": "Kila",
             "europa": "Europa", "asia": "Asia", "áfrica": "África", "africa": "África",
             "américa": "América", "america": "América", "oceania": "Oceanía", "oceanía": "Oceanía",
             "mesoamérica": "Mesoamérica", "mesoamerica": "Mesoamérica", "moto": "Motorola",
@@ -93,21 +95,85 @@ CAP_FIJO = {"ia": "IA", "ia_a": "IA_A", "python": "Python", "termux": "Termux", 
             "corona": "corona", "nacional": "nacional", "latina": "latina", "maya": "maya"}
 
 _c = {}
+
+class Wq8:
+    """Matriz int8 en RAM; se dequantiza solo al usarse (modo RAM bajo)."""
+    _lruc = []
+    _max = 2
+
+    def __init__(self, q, s):
+        self._q = q
+        self._s = s
+
+    @property
+    def shape(self):
+        return self._q.shape
+
+    @property
+    def ndim(self):
+        return self._q.ndim
+
+    @property
+    def size(self):
+        return self._q.size
+
+    @property
+    def dtype(self):
+        return np.float32
+
+    @property
+    def T(self):
+        return np.asarray(self).T
+
+    def __array__(self, dtype=None):
+        for i, (w, arr) in enumerate(Wq8._lruc):
+            if w is self:
+                Wq8._lruc.pop(i)
+                Wq8._lruc.append((self, arr))
+                return arr if dtype is None else arr.astype(dtype)
+        arr = self._q.astype(np.float32)
+        arr *= (float(self._s) if self._s.ndim == 0 else self._s[:, None])
+        Wq8._lruc.append((self, arr))
+        if len(Wq8._lruc) > Wq8._max:
+            Wq8._lruc.pop(0)
+        return arr if dtype is None else arr.astype(dtype)
+
+    def __getitem__(self, i):
+        return np.asarray(self)[i]
+
+def _dequantizar_npz(ruta):
+    """Lee un npz int8/fp16 y devuelve pesos float32, liberando cada bloque al ir."""
+    P = {}
+    z = np.load(ruta)
+    for k in z.files:
+        if k.endswith("|q"):
+            n = k[:-2]
+            s = z[n + "|s"]
+            arr = z[k].astype(np.float32)
+            arr *= (float(s) if s.ndim == 0 else s[:, None])
+            P[n] = arr
+        elif k.endswith("|fp16"):
+            P[k[:-5]] = z[k].astype(np.float32)
+    z.close()
+    return P
+
 def cargar():
     if not _c:
         # pesos: prefiere la versión cuantizada a int8 (IA_A_int8.npz) si existe
         ruta_i8 = os.path.join(DIR, "IA_A_int8.npz")
         if os.path.exists(ruta_i8):
-            zi = np.load(ruta_i8)
-            P = {}
-            for k in zi.files:
-                v = zi[k]
-                if k.endswith("|q"):
-                    n = k[:-2]; s = zi[n + "|s"]
-                    P[n] = v.astype(np.float32) * (float(s) if s.ndim == 0 else s[:, None])
-                elif k.endswith("|fp16"):
-                    P[k[:-5]] = v.astype(np.float32)
-            _c["P"] = P
+            if RAM_BAJO:
+                zi = np.load(ruta_i8)
+                P = {}
+                for k in zi.files:
+                    if k.endswith("|q"):
+                        P[k[:-2]] = Wq8(zi[k], zi[k[:-2] + "|s"])
+                    elif k.endswith("|fp16"):
+                        P[k[:-5]] = zi[k].astype(np.float32)
+                zi.close()
+                _c["P"] = P
+            else:
+                _c["P"] = _dequantizar_npz(ruta_i8)
         else:
             _c["P"] = {k: v.astype(np.float32) for k, v in np.load(os.path.join(DIR, "IA_A.npz")).items()}
         m = json.load(open(os.path.join(DIR, "IA_A.json"), encoding="utf-8"))
@@ -579,7 +645,7 @@ def _puntua(cand, conf, words, evitar):
 def deliberar(words, evitar=()):
     """Piensa antes de responder: genera varios candidatos y elige el mejor."""
     cands = []
-    for t, k in ((0.75, 8), (0.9, 10), (1.05, 12)):
+    for t, k in ((0.8, 8), (1.0, 10), (1.2, 12)):
         try:
             txt, conf = generar(words, evitar=evitar, temp=t, topk=k)
             cands.append((txt, conf))

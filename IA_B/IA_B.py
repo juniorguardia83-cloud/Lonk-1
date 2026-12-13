@@ -1,7 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/python3
 """
-IA_B 5.1 kion - Transformer real en NumPy puro
-Encoder (4 capas) + decoder (6 capas) con self-attention multi-cabeza (4),
+IA_B 5.2 kion - Transformer real en NumPy puro
+Encoder (7 capas) + decoder (9 capas) con self-attention multi-cabeza (4),
 atencion cruzada, embeddings posicionales aprendidos, pre-LayerNorm y FFN.
 Corpus: dialogos propios + chatterbot-corpus (GitHub) + geografia
 (250 paises) + Wikipedia + matematicas generadas (numeros en palabras).
@@ -16,15 +16,25 @@ from collections import deque
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 DATA = os.environ.get("IA_B_DATA", "/workspace/v5/corpus_v5.json")
-MODELO = os.path.join(DIR, "IA_B.npz")
+MODELO = os.path.join(DIR, "IA_B_int8.npz")
+if not os.path.exists(MODELO):
+    MODELO = os.path.join(DIR, "IA_B.npz")
 META = os.path.join(DIR, "IA_B.json")
 
 D, H, F = 320, 4, 1280
 NE, ND = 5, 7
 QE, AE = 24, 62
+try:
+    _meta0 = json.load(open(META, encoding="utf-8"))
+    D, H, F = _meta0["D"], _meta0["H"], _meta0["F"]
+    NE, ND = _meta0["NE"], _meta0["ND"]
+    QE, AE = _meta0.get("QE", QE), _meta0.get("AE", AE)
+except Exception:
+    _meta0 = None
 PAD, BOS, EOS, UNK = 0, 1, 2, 3
 DROP = 0.1
 NEG = -1e9
+RAM_BAJO = os.environ.get("IA_B_RAM", "").lower() in ("bajo", "low", "1", "si", "yes")
 
 CAP = {
     "ia_b": "IA_B", "ia": "IA", "python": "Python", "termux": "Termux",
@@ -67,12 +77,71 @@ def detok(ws):
     s = re.sub(r"([¿¡]) ", r"\1", s)
     s = re.sub(r"([.!?]) (\w)", lambda m: m.group(1) + ' ' + m.group(2).upper(), s)
     s = re.sub(r"^([¿¡]?)(\w)", lambda m: m.group(1) + m.group(2).upper(), s)
-    s = re.sub(r"IA_B cinco kion", "IA_B 5.1 kion", s, flags=re.IGNORECASE)
-    s = re.sub(r"IA_B 5 kion", "IA_B 5.1 kion", s, flags=re.IGNORECASE)
+    s = re.sub(r"IA_B cinco punto dos kion", "IA_B 5.2 kion", s, flags=re.IGNORECASE)
+    s = re.sub(r"IA_B cinco kion", "IA_B 5.2 kion", s, flags=re.IGNORECASE)
+    s = re.sub(r"IA_B 5[.,]?[01]? kion", "IA_B 5.2 kion", s, flags=re.IGNORECASE)
     return s
 
 def xav(r, c):
     return (np.random.randn(r, c) * math.sqrt(2.0 / (r + c))).astype(np.float32)
+
+def _dequantizar_npz(ruta):
+    """Lee un npz int8/fp16 y devuelve pesos float32, liberando cada bloque al ir."""
+    P = {}
+    z = np.load(ruta)
+    for k in z.files:
+        if k.endswith("|q"):
+            s = z[k[:-2] + "|s"]
+            arr = z[k].astype(np.float32)
+            arr *= (float(s) if s.ndim == 0 else s[:, None])
+            P[k[:-2]] = arr
+        elif k.endswith("|fp16"):
+            P[k[:-5]] = z[k].astype(np.float32)
+        else:
+            P[k] = z[k].astype(np.float32)
+    z.close()
+    return P
+
+class Wq8:
+    """Matriz int8 en RAM; se dequantiza solo al usarse (modo RAM bajo)."""
+    _lruc = []
+    _max = 2
+
+    def __init__(self, q, s):
+        self._q = q
+        self._s = s
+
+    @property
+    def shape(self):
+        return self._q.shape
+
+    @property
+    def ndim(self):
+        return self._q.ndim
+
+    @property
+    def size(self):
+        return self._q.size
+
+    @property
+    def dtype(self):
+        return np.float32
+
+    def __array__(self, dtype=None):
+        for i, (w, arr) in enumerate(Wq8._lruc):
+            if w is self:
+                Wq8._lruc.pop(i)
+                Wq8._lruc.append((self, arr))
+                return arr if dtype is None else arr.astype(dtype)
+        arr = self._q.astype(np.float32)
+        arr *= (float(self._s) if self._s.ndim == 0 else self._s[:, None])
+        Wq8._lruc.append((self, arr))
+        if len(Wq8._lruc) > Wq8._max:
+            Wq8._lruc.pop(0)
+        return arr if dtype is None else arr.astype(dtype)
+
+    def __getitem__(self, i):
+        return np.asarray(self)[i]
 
 # ---------- primitivas ----------
 def layernorm(x, g, b):
@@ -361,7 +430,7 @@ def entrenar(epocas=30, lr0=3e-4, bs=32, desde=False, warmup_steps=500):
     print(f"{len(pares)} pares | {n} ejemplos | vocab={V} | d={D} H={H} F={F} enc={NE} dec={ND}", flush=True)
 
     if desde:
-        P = {k: v.astype(np.float32) for k, v in np.load(MODELO).items()}
+        P = _dequantizar_npz(MODELO)
         if desde and V > len(P['emb']):
             Vold = len(P['emb'])
             print(f'expansion de vocabulario: {Vold} -> {V}', flush=True)
@@ -484,7 +553,18 @@ def liberar():
 def cargar():
     if not _cache:
         m = json.load(open(META))
-        _cache['P'] = {k: v.astype(np.float32) for k, v in np.load(MODELO).items()}
+        if RAM_BAJO and MODELO.endswith("int8.npz"):
+            z = np.load(MODELO)
+            P = {}
+            for k in z.files:
+                if k.endswith("|q"):
+                    P[k[:-2]] = Wq8(z[k], z[k[:-2] + "|s"])
+                elif k.endswith("|fp16"):
+                    P[k[:-5]] = z[k].astype(np.float32)
+            z.close()
+            _cache['P'] = P
+        else:
+            _cache['P'] = _dequantizar_npz(MODELO)
         _cache['vocab'] = m['vocab']
         _cache['vmap'] = {w: i for i, w in enumerate(m['vocab'])}
         _cache['inv'] = {i: w for i, w in enumerate(m['vocab'])}
@@ -495,11 +575,16 @@ def _sin_acentos(s):
     return ''.join(c for c in unicodedata.normalize('NFD', s) if unicodedata.category(c) != 'Mn')
 
 def corregir(words, vocab):
-    cand = [w for w in vocab if w not in ('<pad>', '<s>', '</s>', '<unk>')]
-    sin_ac = {}
-    for w in cand:
-        sin_ac.setdefault(_sin_acentos(w), w)
-    idx = {w: i for i, w in enumerate(vocab)}
+    c = _cache.get('corr')
+    if c is None or c[0] is not vocab:
+        cand = [w for w in vocab if w not in ('<pad>', '<s>', '</s>', '<unk>')]
+        sin_ac = {}
+        for w in cand:
+            sin_ac.setdefault(_sin_acentos(w), w)
+        idx = {w: i for i, w in enumerate(vocab)}
+        c = (cand, sin_ac, idx)
+        _cache['corr'] = c
+    cand, sin_ac, idx = c
     out = []
     for w in words:
         if w in vocab:
@@ -595,7 +680,7 @@ def responder(pregunta, temp=0.85, top_p=0.92, maxn=60, verbose=False):
 
 def chat():
     print("=" * 52)
-    print("  IA_B 5.1 kion  ·  Transformer  ·  camino propio")
+    print("  IA_B 5.2 kion  ·  Transformer  ·  camino propio")
     print("=" * 52)
     print("Escribe 'salir' para terminar · 'reset' para limpiar memoria\n")
     while True:
