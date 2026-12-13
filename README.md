@@ -9,19 +9,19 @@ En la interfaz solo se ve **LONK 1**: los modelos trabajan por detrás.
 **Android (Termux)**, copia y pega:
 
 ```bash
-pkg install -y git && git clone --depth 1 https://github.com/juniorguardia83-cloud/Lonk-1.git && bash Lonk-1/instalar.sh
+pkg install -y git && git clone --depth 1 https://github.com/juniorguardia83-cloud/lonk.git && bash lonk/instalar.sh
 ```
 
 **PC (Linux, macOS o Git Bash en Windows)**, con git y Python 3 ya instalados:
 
 ```bash
-git clone --depth 1 https://github.com/juniorguardia83-cloud/Lonk-1.git && bash Lonk-1/instalar.sh
+git clone --depth 1 https://github.com/juniorguardia83-cloud/lonk.git && bash lonk/instalar.sh
 ```
 
 El instalador pone lo que falte. Luego abre el chat con:
 
 ```bash
-cd Lonk-1/lonk1 && python interfaz.py
+cd lonk/lonk1 && python interfaz.py
 ```
 
 ## Actualizar

@@ -10,7 +10,7 @@ import os, re, json, time, urllib.request
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 PENDIENTES = os.path.join(AQUI, 'datos_comunidad', 'pendientes.jsonl')
-URL = 'https://api.github.com/repos/juniorguardia83-cloud/Lonk-1/issues'
+URL = 'https://api.github.com/repos/juniorguardia83-cloud/lonk/issues'
 CADA = 5       # envia cada 5 respuestas (y al salir)
 POR_ISSUE = 20
 

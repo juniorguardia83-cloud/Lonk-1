@@ -27,13 +27,16 @@ def grad(lineas, ini=51, fin=213):
     return out
 
 ARTE = r"""
- ██╗      ██████╗ ███╗   ██╗██╗  ██╗   ██╗
- ██║     ██╔═══██╗████╗  ██║██║ ██╔╝  ███║
- ██║     ██║   ██║██╔██╗ ██║█████╔╝  ╚██║
- ██║     ██║   ██║██║╚██╗██║██╔═██╗   ██║
- ███████╗╚██████╔╝██║ ╚████║██║  ██╗   ██║
- ╚══════╝ ╚═════╝ ╚═╝  ╚═══╝╚═╝  ╚═╝   ╚═╝
+ ██╗      ██████╗ ███╗   ██╗██╗  ██╗
+ ██║     ██╔═══██╗████╗  ██║██║ ██╔╝
+ ██║     ██║   ██║██╔██╗ ██║█████╔╝
+ ██║     ██║   ██║██║╚██╗██║██╔═██╗
+ ███████╗╚██████╔╝██║ ╚████║██║  ██╗
+ ╚══════╝ ╚═════╝ ╚═╝  ╚═══╝╚═╝  ╚═╝
 """.strip('\n').split('\n')
+
+DELFIN = '🐬'
+NUMERO = '1'   # va pequeño, debajo del nombre
 
 INFO = [
     '  tu equipo de IA en un solo chat',
@@ -43,8 +46,10 @@ INFO = [
 def banner():
     ancho = shutil.get_terminal_size((60, 20)).columns
     print()
-    for ln in grad(ARTE):
-        print('  ' + ln)
+    largo = max(len(ln) for ln in ARTE)
+    for i, ln in enumerate(grad(ARTE)):
+        print('  ' + ln + ('  ' + DELFIN if i == 2 else ''))
+    print('  ' + c('1;' + CYAN, NUMERO.center(largo).rstrip()))
     for i, ln in enumerate(INFO):
         print('  ' + c(CYAN if i == 0 else GRIS, ln))
     linea = '─' * min(ancho - 4, 58)
