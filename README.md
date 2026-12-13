@@ -4,15 +4,33 @@
 sin fusionarlos: decide a qué modelo corresponde cada texto y se lo pasa a ese único.
 En la interfaz solo se ve **LONK 1**: los modelos trabajan por detrás.
 
-## Instalación (un comando para cualquier terminal)
+## Instalación
 
-Funciona igual en PC (Windows, macOS, Linux) y en Android con Termux:
+**Android (Termux)**, copia y pega:
 
 ```bash
-git clone https://github.com/juniorguardia83-cloud/Lonk-1.git && cd Lonk-1/lonk1 && pip install numpy && python interfaz.py
+pkg install -y git && git clone --depth 1 https://github.com/juniorguardia83-cloud/Lonk-1.git && bash Lonk-1/instalar.sh
 ```
 
-En Termux, si aún no tienes Python, instálalo primero con `pkg install python`.
+**PC (Linux, macOS o Git Bash en Windows)**, con git y Python 3 ya instalados:
+
+```bash
+git clone --depth 1 https://github.com/juniorguardia83-cloud/Lonk-1.git && bash Lonk-1/instalar.sh
+```
+
+El instalador pone lo que falte. Luego abre el chat con:
+
+```bash
+cd Lonk-1/lonk1 && python interfaz.py
+```
+
+## Actualizar
+
+Dentro del chat escribe `/actualizar`, o desde la terminal, en la carpeta `lonk1`:
+
+```bash
+python interfaz.py actualizar
+```
 
 | Modelo | Rol | Arquitectura | Parámetros | Peso |
 |---|---|---|---|---|
@@ -45,7 +63,6 @@ En Termux, si aún no tienes Python, instálalo primero con `pkg install python`
 ## Uso en cualquier terminal (Termux, bash, zsh, Windows Terminal…)
 
 ```bash
-pip install numpy          # único requisito
 cd lonk1
 python interfaz.py         # chat con banner LONK 1, colores y spinner
 ```

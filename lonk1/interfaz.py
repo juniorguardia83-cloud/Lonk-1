@@ -2,7 +2,7 @@
 """
 Lonk 1 - interfaz de terminal (ANSI puro, sin dependencias).
 Funciona en cualquier terminal: Termux, bash, zsh, Windows Terminal...
-Comandos interactivos: /ayuda /pruebas /clasificar /reset /salir
+Comandos interactivos: /ayuda /pruebas /clasificar /reset /actualizar /salir
 """
 import os, re, sys, time, shutil, threading, itertools
 
@@ -89,6 +89,7 @@ def ayudas():
     for cmd, txt in [('/ayuda', 'muestra esta ayuda'),
                      ('/pruebas', 'corre la batería de pruebas'), ('/clasificar <texto>', 'a dónde iría tu texto'),
                      ('/reset', 'borra lo que recuerde de la charla'),
+                     ('/actualizar', 'busca una version nueva en el repo'),
                      ('/salir', 'termina')]:
         print('  ' + c(AMAR, f'{cmd:<22}') + c(GRIS, txt))
     print('  ' + c(GRIS, 'cualquier otro texto se convierte en chat'))
@@ -135,6 +136,10 @@ def chat():
         bajo = t.lower()
         if bajo in ('/salir', 'salir', 'exit', 'quit'): break
         if bajo == '/ayuda': ayudas(); continue
+        if bajo == '/actualizar':
+            from actualizar import actualizar
+            if actualizar(): break
+            print(); continue
         if bajo == '/pruebas': pruebas(); continue
         if bajo.startswith('/clasificar'):
             import lonk1
@@ -164,6 +169,9 @@ def main():
     elif args[0] == 'decir':
         r, _ = responder(' '.join(args[1:]))
         print(f'{c(CYAN, "LONK 1")}: {r}')
+    elif args[0] == 'actualizar':
+        from actualizar import actualizar
+        actualizar()
     elif args[0] == 'pruebas':
         banner()
         pruebas()
@@ -173,7 +181,7 @@ def main():
             m, razon = lonk1.clasificar(t)
             print(f'{t!r} -> {m} ({razon})')
     else:
-        print('modos: chat | decir "texto" | pruebas | clasificar "texto"')
+        print('modos: chat | decir "texto" | actualizar | pruebas | clasificar "texto"')
 
 if __name__ == '__main__':
     main()
