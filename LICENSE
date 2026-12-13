@@ -4,30 +4,32 @@ Copyright (c) 2026 juniorguardia83-cloud
 AVISO: Esto no es una licencia de codigo abierto. Es una licencia
 propietaria con permisos limitados.
 
-1. USO PERMITIDO
-   Puedes usar este software y los modelos incluidos (IA_A e IA_B,
-   incluyendo sus pesos) en proyectos cerrados o privados y para tu
-   propio uso.
+1. USO PERMITIDO PARA CUALQUIERA
+   Cualquier persona puede usar este software y los modelos incluidos
+   (IA_A e IA_B, con sus pesos), tanto en uso personal y privado como
+   en proyectos propios.
 
-2. PROHIBIDO COPIAR Y MODIFICAR
+2. USO COMERCIAL SOLO CON AUTORIZACION
+   Esta prohibido cualquier uso comercial, incluida la venta, sin
+   autorizacion previa del autor. Para comercializarlo, contacta con
+   juniorguardia83-cloud a traves de GitHub y acuerdalo con el.
+
+3. PROHIBIDO COPIAR Y MODIFICAR
    No esta permitido copiar, modificar, adaptar ni crear obras
    derivadas del codigo fuente, de los modelos ni de sus pesos.
 
-3. PROHIBIDO REPUBLICAR
-   No esta permitido republicar ni redistribuir este software, sus
-   modelos ni sus pesos, de forma total o parcial, en ningun sitio ni
-   formato.
-
-4. VENTA Y USO COMERCIAL
-   Cualquier uso comercial, incluida la venta del software o de los
-   modelos, requiere permiso previo del dueno. Contacta con
-   juniorguardia83-cloud a traves de GitHub para acordarlo.
-
-5. SIN GARANTIA NI RESPONSABILIDAD
+4. SIN RESPONSABILIDAD DEL AUTOR
    ESTE SOFTWARE SE PROPORCIONA "TAL CUAL", SIN GARANTIA DE NINGUN
-   TIPO, EXPRESA O IMPLICITA. EL DUENO NO SE HACE RESPONSABLE DE
-   NINGUN DANIO, FALLO O PERDIDA QUE RESULTE DEL USO DEL SOFTWARE, NI
-   EN USO PRIVADO NI ANTE INTENTOS DE PLAGIO. AL USAR ESTE SOFTWARE,
-   ACEPTAS ESTOS TERMINOS.
+   TIPO, EXPRESA O IMPLICITA. EL AUTOR NO SE HACE RESPONSABLE DE
+   NINGUN DANIO, FALLO O PERDIDA DERIVADO DEL USO DEL SOFTWARE,
+   INCLUIDOS LOS DANIOS RELACIONADOS CON INTENTOS DE PLAGIO. AL USAR
+   ESTE SOFTWARE, ACEPTAS ESTOS TERMINOS.
+
+5. Letra pequena: si se copia, no se cambia el nombre
+   Cualquier copia de este software o de sus modelos, autorizada o no,
+   debe conservar el nombre del proyecto y el aviso de copyright sin
+   modificar: "Lonk 1 (c) juniorguardia83-cloud". Cambiar el nombre,
+   presentarlo como propio o quitar este aviso es una violacion de
+   esta licencia.
 
 Todo uso no permitido explicitamente en esta licencia esta prohibido.
