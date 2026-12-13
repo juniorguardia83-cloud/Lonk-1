@@ -75,7 +75,10 @@ def banner():
     ancho_delfin = max(map(len, DELFIN))
     nombre = [ln.ljust(largo) for ln in ARTE] + [' ' + ln.center(largo - 1) for ln in UNO]
     if ancho >= largo + ancho_delfin + 4:      # cabe: delfin al lado
-        lineas = [n + '  ' + (DELFIN[i] if i < len(DELFIN) else '') for i, n in enumerate(nombre)]
+        alto = max(len(nombre), len(DELFIN))
+        izq = nombre + [' ' * largo] * (alto - len(nombre))
+        der = DELFIN + [''] * (alto - len(DELFIN))
+        lineas = [a + '  ' + b for a, b in zip(izq, der)]
     else:                                       # pantalla angosta: delfin arriba
         margen = ' ' * ((largo - ancho_delfin) // 2)
         lineas = [margen + ln for ln in DELFIN] + nombre
