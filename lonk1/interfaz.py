@@ -88,7 +88,7 @@ def ayudas():
     print()
     for cmd, txt in [('/ayuda', 'muestra esta ayuda'),
                      ('/pruebas', 'corre la batería de pruebas'), ('/clasificar <texto>', 'a dónde iría tu texto'),
-                     ('/reset', 'borra lo que recuerde de la charla'), ('/subir', 'sube las charlas autorizadas al repo'),
+                     ('/reset', 'borra lo que recuerde de la charla'),
                      ('/salir', 'termina')]:
         print('  ' + c(AMAR, f'{cmd:<22}') + c(GRIS, txt))
     print('  ' + c(GRIS, 'cualquier otro texto se convierte en chat'))
@@ -123,12 +123,9 @@ def pruebas():
     print()
 
 def chat():
-    import charlas
+    import comunidad
     banner()
-    autorizada = charlas.preguntar_consentimiento()
-    if not autorizada:
-        print('  ' + c(GRIS, '(esta sesión no se guardará ni se subirá)'))
-    print()
+    comunidad.preguntar()
     while True:
         try:
             t = input(c(CYAN, '  tú') + c(GRIS, ' › ') if TTY else 'tu> ').strip()
@@ -152,17 +149,13 @@ def chat():
             import lonk1
             lonk1.reset()
             print('  ' + c(GRIS, '(memoria de la charla borrada)')); print(); continue
-        if bajo == '/subir':
-            ok, msg = charlas.subir()
-            print('  ' + c(VERDE if ok else AMAR, msg)); print(); continue
         r, dt = responder(t)
-        if autorizada:
-            try: charlas.guardar(t, r)
-            except Exception: pass
         print(f'  {c(CYAN, "LONK 1")}{c(GRIS, f" · {dt:.1f}s")}')
         print(f'  {r}')
         print()
-    charlas.cerrar(autorizada)
+        import lonk1
+        comunidad.registrar(t, r, lonk1.clasificar(t)[0])
+    comunidad.enviar()
 
 def main():
     args = sys.argv[1:]
@@ -179,12 +172,8 @@ def main():
         for t in args[1:]:
             m, razon = lonk1.clasificar(t)
             print(f'{t!r} -> {m} ({razon})')
-    elif args[0] == 'subir':
-        import charlas
-        ok, msg = charlas.subir()
-        print(c(VERDE if ok else AMAR, msg))
     else:
-        print('modos: chat | decir "texto" | pruebas | clasificar "texto" | subir')
+        print('modos: chat | decir "texto" | pruebas | clasificar "texto"')
 
 if __name__ == '__main__':
     main()

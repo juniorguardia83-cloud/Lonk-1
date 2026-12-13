@@ -3,5 +3,6 @@ __pycache__/
 IA_A/IA_A.npz
 lonk1/memoria_sesion.json
 lonk1/charlas_autorizadas.jsonl
+lonk1/datos_comunidad/
 *.ckpt
 *.pt
