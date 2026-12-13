@@ -41,7 +41,7 @@ Descarga lo nuevo y abre la interfaz. En PC, si `python` no existe, usa `python3
 | Modelo | Rol | Arquitectura | Parámetros | Peso |
 |---|---|---|---|---|
 | **IA_A 11.2 kila** | diálogos, memoria personal, emociones, planes, matemática exacta, creatividad | Transformer estilo LLaMA (RMSNorm, RoPE, SwiGLU, GQA 8q/4kv, 11+11 capas, d=576) | 96,264,192 | int8 comprimido ≈ 87 MB |
-| **IA_B 5.2 kion** | conocimiento general: espacio, historia, mitología, religión, países, animales, agencias, empresas, IA, matemática en palabras | Transformer NumPy puro con backprop manual (encoder 7 / decoder 9, D=576, H=4, vocab 22k) | 96,432,816 | int8 comprimido ≈ 85 MB |
+| **IA_B 5.2 kion** | conocimiento general: espacio, historia, mitología, religión, países, animales, agencias, empresas, IA, matemática en palabras | Transformer NumPy puro con backprop manual (encoder 9 / decoder 11, D=320, H=4, F=5120, vocab 22k) | 92,505,520 | int8 comprimido ≈ 51 MB |
 
 Ambos superan los 90 millones de parámetros y los dos van cuantizados a int8
 (antes IA_B iba en float16).
@@ -99,13 +99,20 @@ Sin colores ni TTY la interfaz degrada a texto plano automáticamente.
 ## Resultados de las pruebas
 
 - Enrutamiento: **29/29** (14 frases originales + 15 nuevas).
-- Respuestas verificadoras: **5/6** — matemática exacta ✓, porcentaje
-  con la herramienta exacta ✓, planeta ✓, capital de francia ✓, zeus ✓.
-  Debilidad conocida: los superlativos largos ("el pais mas grande del
-  mundo") a veces salen revueltos en IA_B; es el límite real de 30M de
-  parámetros y queda documentado en vez de ocultarse.
+- Respuestas verificadoras: **6/6** — matemática exacta ✓, porcentaje
+  con la herramienta exacta ✓, planeta ✓, capital de francia ✓, zeus ✓
+  y superlativo ✓.
+  Nota de calidad honesta: en los superlativos largos ("el pais mas
+  grande del mundo") la respuesta pasa la prueba pero a veces arrastra
+  palabras de menos confianza; queda documentado en vez de ocultarse.
 - Memoria entre cambios de modelo: ✓ (nombre recordado tras ir y volver).
-- Pico de RAM del proceso completo: **~750 MB** (tope 900 MB).
+- Pico de RAM del proceso completo: **~874 MB** (tope 900 MB), con los
+  dos modelos de 96M y 92M de parámetros cargando y cambiando dentro del
+  mismo proceso.
+- Modo RAM bajo: `IA_A_RAM=bajo` baja el pico de IA_A de ~829 MB a
+  **556 MB** y `IA_B_RAM=bajo` baja IA_B de ~407 MB a **206 MB**; los
+  pesos int8 se quedan comprimidos en RAM y solo se des-cuantizan al
+  usarse (cache de 2 matrices).
 
 ## Cómo fue entrenado (versión 11.2 / 5.2)
 
@@ -132,15 +139,18 @@ Sin colores ni TTY la interfaz degrada a texto plano automáticamente.
   lento.
 
 **IA_B 5.2 kion** (`train/train_iab_52.py` + `train/gen_corpus_v7.py`)
-- Expansión net2net desde la 5.1: D 320 → 576, F 1280 → 2048, encoder 5 → 7,
-  decoder 7 → 9 (capas nuevas con salida cero), vocabulario 20,345 → 22,000
-  palabras aprendidas del corpus v7.
+- Expansión que preserva la función exacta desde la 5.1: D=320 no se toca (la
+  atención qued idéntica), el feed-forward crece F 1280 → 5120 con columnas y
+  filas en cero, encoder 5 → 9 y decoder 7 → 11 con capas nuevas de salida
+  cero, y vocabulario 20,345 → 22,000 palabras (embeddings promedio, logits
+  bajos). Así el modelo recién expandido responde exactamente igual que la
+  5.1 y el entrenamiento solo puede mejorar.
 - Corpus: **1,368,269 ejemplos nuevos** (tablas curadas ×4, países completos,
   elementos, conversiones, comparaciones, romanos, matemática masiva con
   números en palabras y paráfrasis) + 150,000 del corpus v5 como refuerzo
-  = 1,518,269 ejemplos de entrenamiento.
-- Fine-tuning: 2,500 pasos, batch 16, Adam manual (mismo esquema del repo),
-  lr 2.5e-4 con warmup+cosine.
+  = 1,518,269 ejemplos de entrenamiento, más refuerzo final con corpus v6b.
+- Fine-tuning: fase 1 (1,000 pasos, batch 16, lr 2e-4) sobre v7 completo y
+  fase 2 de refuerzo sobre v6b + curados, Adam manual (mismo esquema del repo).
 - Ahora también va en **int8** (antes float16): mismo esquema por fila que
   IA_A, guardado comprimido. Con `IA_B_RAM=bajo` pesa ~1/4 en RAM.
 - Total de ejemplos nuevos de la versión: **2,562,014** (meta: más de 2

@@ -91,6 +91,11 @@ def _descargar_actual():
         sys.modules.pop('IA_A', None)
         sys.modules.pop('IA_B', None)
     gc.collect()
+    try:
+        import ctypes
+        ctypes.CDLL('libc.so.6').malloc_trim(0)
+    except Exception:
+        pass
     _ACTUAL = None
 
 def _guardar_memoria():
