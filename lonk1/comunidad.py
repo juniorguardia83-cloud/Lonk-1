@@ -10,9 +10,7 @@ import os, re, json, time, urllib.request
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 PENDIENTES = os.path.join(AQUI, 'datos_comunidad', 'pendientes.jsonl')
-# nombre nuevo y anterior del repo: sirve antes y despues de renombrarlo
-URLS = tuple(f'https://api.github.com/repos/juniorguardia83-cloud/{n}/issues'
-             for n in ('lonk', 'Lonk-1'))
+URLS = ('https://api.github.com/repos/juniorguardia83-cloud/Lonk-1/issues',)
 CADA = 5       # envia cada 5 respuestas (y al salir)
 POR_ISSUE = 20
 
