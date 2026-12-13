@@ -10,7 +10,9 @@ import os, re, json, time, urllib.request
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 PENDIENTES = os.path.join(AQUI, 'datos_comunidad', 'pendientes.jsonl')
-URL = 'https://api.github.com/repos/juniorguardia83-cloud/lonk/issues'
+# nombre nuevo y anterior del repo: sirve antes y despues de renombrarlo
+URLS = tuple(f'https://api.github.com/repos/juniorguardia83-cloud/{n}/issues'
+             for n in ('lonk', 'Lonk-1'))
 CADA = 5       # envia cada 5 respuestas (y al salir)
 POR_ISSUE = 20
 
@@ -96,6 +98,22 @@ def registrar(pregunta, respuesta, modelo=''):
     except Exception:
         pass  # guardar o enviar nunca debe romper el chat
 
+def _publicar(token, datos):
+    """True solo si GitHub confirmo que creo el Issue."""
+    for url in URLS:
+        req = urllib.request.Request(url, data=json.dumps(datos).encode(), method='POST',
+                                     headers={'Accept': 'application/vnd.github+json',
+                                              'Content-Type': 'application/json',
+                                              'Authorization': 'Bearer ' + token,
+                                              'User-Agent': 'lonk1'})
+        try:
+            with urllib.request.urlopen(req, timeout=15) as r:
+                if r.status == 201:
+                    return True
+        except Exception:
+            pass
+    return False
+
 def enviar():
     """Manda lo pendiente. Solo borra lo que GitHub confirmo como recibido."""
     global _nuevas
@@ -107,15 +125,7 @@ def enviar():
         lote = filas[:POR_ISSUE]
         datos = {'title': f'[datos] {len(lote)} conversaciones {time.strftime("%Y-%m-%d %H:%M")}',
                  'body': '```jsonl\n' + '\n'.join(lote) + '\n```'}
-        req = urllib.request.Request(URL, data=json.dumps(datos).encode(), method='POST',
-                                     headers={'Accept': 'application/vnd.github+json',
-                                              'Authorization': 'Bearer ' + token,
-                                              'User-Agent': 'lonk1'})
-        try:
-            with urllib.request.urlopen(req, timeout=15) as r:
-                if r.status != 201:
-                    break
-        except Exception:
+        if not _publicar(token, datos):
             break  # sin internet o token vencido: se reintenta despues
         filas, enviadas = filas[len(lote):], enviadas + len(lote)
         with open(PENDIENTES, 'w', encoding='utf-8') as f:

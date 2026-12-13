@@ -9,28 +9,34 @@ En la interfaz solo se ve **LONK 1**: los modelos trabajan por detrás.
 **Android (Termux)**, copia y pega:
 
 ```bash
-pkg install -y git && git clone --depth 1 https://github.com/juniorguardia83-cloud/lonk.git && bash lonk/instalar.sh
+pkg install -y git && git clone --depth 1 https://github.com/juniorguardia83-cloud/Lonk-1.git && bash Lonk-1/instalar.sh
 ```
 
 **PC (Linux, macOS o Git Bash en Windows)**, con git y Python 3 ya instalados:
 
 ```bash
-git clone --depth 1 https://github.com/juniorguardia83-cloud/lonk.git && bash lonk/instalar.sh
+git clone --depth 1 https://github.com/juniorguardia83-cloud/Lonk-1.git && bash Lonk-1/instalar.sh
 ```
 
-El instalador pone lo que falte. Luego abre el chat con:
+El instalador pone lo que falte.
+
+## Iniciar la interfaz
+
+Copia y pega (funciona desde cualquier carpeta si instalaste en tu carpeta principal):
 
 ```bash
-cd lonk/lonk1 && python interfaz.py
+cd ~/Lonk-1/lonk1 && python interfaz.py
 ```
 
 ## Actualizar
 
-Dentro del chat escribe `/actualizar`, o desde la terminal, en la carpeta `lonk1`:
+Copia y pega en la terminal (si estás dentro del chat, primero escribe `/salir`):
 
 ```bash
-python interfaz.py actualizar
+cd ~/Lonk-1 && git pull --ff-only && cd lonk1 && python interfaz.py
 ```
+
+Descarga lo nuevo y abre la interfaz. En PC, si `python` no existe, usa `python3`.
 
 | Modelo | Rol | Arquitectura | Parámetros | Peso |
 |---|---|---|---|---|
