@@ -612,9 +612,55 @@ def codificar(P, vocab, pregunta, vmap):
         xq = enc_layer_fwd(xq, f'e{i}', P, em, False, C)
     return xq, em
 
+HECHOS = {}
+_ART_HECHOS = {'de', 'del', 'el', 'la', 'los', 'las', 'un', 'una', 'unos', 'unas',
+               'es', 'son', 'por', 'y', 'o', 'a', 'al', 'me', 'se', 'lo', 'sobre', 'hay',
+               'oye', 'mira', 'ey', 'hey', 'dime', 'favor', 'porfa', 'ver', 'disculpa',
+               'bueno', 'pues', 'eso', 'ya', 'vale', 'entonces'}
+
+def _cargar_hechos(vocab):
+    """Banco de hechos verificados con parafasis: dict clave -> respuesta."""
+    if HECHOS:
+        return HECHOS
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for nombre in ("corpus_refuerzo_v2.json", "corpus_refuerzo_extra.json"):
+        ruta = os.path.join(raiz, "datasets", nombre)
+        if not os.path.exists(ruta):
+            continue
+        try:
+            for p in json.load(open(ruta, encoding="utf-8")):
+                clave = " ".join(corregir(tok(p["q"]), vocab))
+                if clave and clave not in HECHOS:
+                    HECHOS[clave] = p["a"].strip()
+        except Exception:
+            pass
+    return HECHOS
+
+def _buscar_hecho(pregunta, vocab):
+    hechos = _cargar_hechos(vocab)
+    if not hechos:
+        return None
+    ws = corregir(tok(pregunta), vocab)
+    clave = " ".join(ws)
+    if clave in hechos:
+        return hechos[clave]
+    contenido = [w for w in ws if w not in _ART_HECHOS and w != "<unk>"]
+    if len(contenido) < 2:
+        return None
+    cj = set(contenido)
+    mejor = None
+    for k, a in hechos.items():
+        if cj <= set(k.split()):
+            if mejor is None or len(k) < len(mejor[0]):
+                mejor = (k, a)
+    return mejor[1] if mejor else None
+
 def responder(pregunta, temp=0.6, top_p=0.88, maxn=60, verbose=False):
     c = cargar()
     P, vocab, inv = c['P'], c['vocab'], c['inv']
+    hecho = _buscar_hecho(pregunta, vocab)
+    if hecho:
+        return hecho
     enc_out, em = codificar(P, vocab, pregunta, c['vmap'])
     Te = enc_out.shape[1]
     KX, VX = [], []

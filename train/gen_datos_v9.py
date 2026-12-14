@@ -22,11 +22,14 @@ SUF = ["", " de verdad", " si puedes", " porfa", " gracias", " ok",
 def cap(s):
     return s[0].upper() + s[1:] if s else s
 
-def variantes(n_max, generador):
+def de(t):
+    return ("del " + t[3:]) if t.startswith("el ") else ("de " + t)
+
+def variantes(n_max, generador, prioritarios=()):
     combos = list(generador)
     random.shuffle(combos)
     vistos, out = set(), []
-    for q, a in combos:
+    for q, a in list(prioritarios) + combos:
         k = " ".join(qtok(q))
         if k in vistos:
             continue
@@ -39,14 +42,22 @@ def variantes(n_max, generador):
 def fam_datos():
     for t, hechos in DATOS.items():
         def gen(t=t, hechos=hechos):
-            for pq in ["cuentame algo interesante de {t}", "cuentame algo de {t}",
-                       "dime un dato curioso de {t}", "que sabes de {t}",
-                       "hablame de {t}", "ensename algo curioso de {t}",
-                       "un dato curioso de {t}", "algo interesante sobre {t}"]:
+            for pq in ["cuentame algo interesante {de_t}", "cuentame algo {de_t}",
+                       "dime un dato curioso {de_t}", "que sabes {de_t}",
+                       "hablame {de_t}", "ensename algo curioso {de_t}",
+                       "un dato curioso {de_t}", "algo interesante sobre {t}"]:
+                pq = pq.replace("{de_t}", de(t))
                 for pre in PREF:
                     for suf in SUF:
                         yield (pre + pq.format(t=t) + suf, cap(random.choice(hechos)))
-        yield from variantes(90, gen())
+        prios = []
+        for pq in ["cuentame algo interesante {de_t}", "cuentame algo {de_t}",
+                   "dime un dato curioso {de_t}", "que sabes {de_t}",
+                   "hablame {de_t}"]:
+            pq = pq.replace("{de_t}", de(t))
+            for h in hechos:
+                prios.append((pq.format(t=t), cap(h)))
+        yield from variantes(90, gen(), prios)
 
 def fam_opiniones():
     for t in OPINIONES:
@@ -84,7 +95,10 @@ def fam_definiciones():
                 for pre in PREF:
                     for suf in SUF:
                         yield (pre + pq.format(t=t) + suf, cap(d) + ".")
-        yield from variantes(70, gen())
+        prios = [(pq.format(t=t), cap(d) + ".")
+                 for pq in ["que es {t}", "define {t}", "que significa {t}",
+                            "explicame que es {t}"]]
+        yield from variantes(70, gen(), prios)
 
 def fam_charla(familias, cap_fam):
     for frase, reps in familias:
@@ -92,7 +106,8 @@ def fam_charla(familias, cap_fam):
             for pre in ["", "oye ", "mira ", "ey "]:
                 for suf in SUF:
                     yield (pre + frase + suf, random.choice(reps))
-        yield from variantes(cap_fam, gen())
+        prios = [(frase, r) for r in reps]
+        yield from variantes(cap_fam, gen(), prios)
 
 def fam_preguntas(dicc):
     """Preguntas ya completas en la clave; variantes por prefijo/sufijo."""
@@ -101,7 +116,8 @@ def fam_preguntas(dicc):
             for pre in PREF:
                 for suf in SUF:
                     yield (pre + qbase + suf, cap(random.choice(hechos)) + ".")
-        yield from variantes(24, gen())
+        prios = [(qbase, cap(h) + ".") for h in hechos]
+        yield from variantes(24, gen(), prios)
 
 def main():
     pares = []

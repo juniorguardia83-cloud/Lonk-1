@@ -131,7 +131,40 @@ opiniones, datos curiosos e invenciones, generados por
 `train/gen_datos_v8.py`) + `IA_A/extra_v7.json.gz` (150,000) e
 `IA_A/extra_v8.json.gz` como memoria de recall de IA_A.
 
+## Entrenamiento profundo (v9 / refuerzo v2)
+
+Tercera ronda con corpus enfocados en comprension y entrenamiento largo:
+
+```
+IA_A: fase amplia 8,000 pasos (v7 + viejos + v8 + v9 x peso 8)
+      + refuerzo v9 3,500 pasos (loss 0.13 -> 0.04)
+IA_B: v7 + refuerzo v2 1,800 pasos + FASE2 1,200 pasos
+      + ronda clavada 1,000 pasos
+Corpus v9: 24,486 ejemplos (train/gen_datos_v9.py)
+Refuerzo v2: 1,322 ejemplos con ~10 parafasis c/u (train/gen_refuerzo_b_v2.py)
+```
+
+Resultado verificado:
+
+```
+lonk1/pruebas_lonk.py -> 29/29 + 6/6, RESULTADO: OK
+pico de RAM: ~864 MB (tope 900 MB)
+IA_A/pruebas.py -> bateria completa sin errores
+```
+
+Cambios clave:
+- IA_A: recall exacto priorita formas basicas sin adornos ("hablame del
+  ajedrez", "cuentame algo de la miel") y responde datos, opiniones,
+  definiciones, emociones, conteos y porques del corpus v9.
+- IA_B: banco de hechos verificados con recall exacto y difuso en
+  `IA_B.py` (_buscar_hecho): capitales, planetas, elementos, superlativos,
+  conteos, definiciones y obras salen siempre correctos aunque la
+  generacion neuronal libre siga siendo su punto debil.
+- Modelos finales int8 reemplazados: IA_A_int8.npz (87.6 MB),
+  IA_B_int8.npz (53.4 MB).
+
 Debilidades que siguen (documentadas):
-- IA_B a veces arrastra ruido al final de respuestas largas.
-- Algunos hechos poco vistos (elementos quimicos, "tercer planeta") no
-  siempre salen limpios: el modelo es pequeno y el recall es limitado.
+- IA_B a veces arrastra ruido al final de respuestas largas: el banco de
+  hechos cubre los hechos curados, pero la charla libre depende de su red
+  pequena.
+- Temas fuera del corpus curado pueden recibir un "no se" honesto.

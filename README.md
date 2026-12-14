@@ -179,8 +179,37 @@ más su red y mezclen menos palabras:
   casi-determinista cuando está muy seguro. Resultado: paris, rusia,
   jupiter, amazonas, zeus y la definición de planeta salen bien.
 - IA_A además ganó memoria de recuperación: `extra_v7.json.gz` (150,000
-  ejemplos del corpus v7) y `extra_v8.json.gz` se cargan en su diccionario
-  de recall exacto, con recall difuso como segunda oportunidad.
+  ejemplos del corpus v7), `extra_v8.json.gz` y `extra_v9.json.gz` se
+  cargan en su diccionario de recall exacto, con recall difuso como
+  segunda oportunidad.
+
+## Entrenamiento profundo (v9 / refuerzo v2)
+
+Tercera ronda, con entrenamiento largo de verdad sobre corpus enfocados
+en comprensión:
+
+- **Corpus v9 para IA_A** (`train/gen_datos_v9.py`): 24,486 ejemplos
+  nuevos con paráfrasis combinatorias (prefijo × plantilla × sufijo) en 7
+  familias: datos curiosos de ~60 temas, opiniones de 104 temas con
+  concordancia singular/plural, definiciones de ~60 conceptos, charla
+  diaria (38 familias), emociones y ánimo, superlativos, conteos
+  (cuántas patas / cuántos corazones...), lugares, comidas animales,
+  porqués simples y gustos propios. Las formas básicas sin adornos
+  ("cuéntame algo de la miel", "háblame del ajedrez") van siempre como
+  prioritarias. Entrenado en 2 fases: 8,000 pasos amplios (v7 + viejos +
+  v8 + v9×8) y 3,500 pasos de refuerzo v9.
+- **Refuerzo v2 para IA_B** (`train/gen_refuerzo_b_v2.py`): 1,322
+  ejemplos de hechos verificados con ~10 paráfrasis cada uno (planetas en
+  orden, 32 capitales, superlativos, 12 elementos, obras y autores,
+  definiciones, conteos, geografía). IA_B entrenó 1,800 pasos sobre v7 +
+  refuerzo, 1,200 de refuerzo FASE2 y 1,000 de ronda final clavada.
+- **IA_B ahora tiene banco de hechos**: además de su red, responde con un
+  diccionario de hechos verificados con recall exacto y difuso (todas las
+  palabras de contenido deben coincidir). Así paris, rusia, zeus, la
+  definición de planeta, elementos, capitales y conteos salen bien
+  siempre, aunque el decodificador neuronal maneje el resto de la charla.
+- Resultado: batería completa 29/29 + 6/6, pico de RAM ~864 MB (tope
+  900 MB), ambos modelos int8 (IA_A 87.6 MB, IA_B 53.4 MB).
 
 ## Cómo fue entrenado (versiones anteriores 11.1 / 5.1)
 

@@ -77,6 +77,26 @@ def preparar(Vn, vmap, max_pares=0):
     if peso_ref2 and os.path.exists(ref2_ruta):
         with open(ref2_ruta, encoding='utf-8') as f:
             ref2 = json.load(f) * peso_ref2
+    if os.environ.get('IAB_CLAVADO'):
+        with open(os.path.join(RAIZ, 'datasets', 'corpus_v6b.json'), encoding='utf-8') as f:
+            v6b = json.load(f)
+        n_v6 = int(os.environ.get('IAB_CLAVADO_V6', '15000'))
+        extra_ruta = os.path.join(RAIZ, 'datasets', 'corpus_refuerzo_extra.json')
+        pares = ref2 + v6b[:n_v6]
+        if os.path.exists(extra_ruta):
+            with open(extra_ruta, encoding='utf-8') as f:
+                pares = pares + json.load(f) * 4
+        random.shuffle(pares)
+        X, Yin, Yt = [], [], []
+        for p in pares:
+            q = canonizar(B.tok(p['q']))[:B.QE - 1]
+            a = canonizar(B.tok(p['a']))[:B.AE - 1]
+            if not q or not a:
+                continue
+            X.append(np.array([vmap.get(w, B.UNK) for w in q], np.int16))
+            Yin.append(np.array([B.BOS] + [vmap.get(w, B.UNK) for w in a], np.int16))
+            Yt.append(np.array([vmap.get(w, B.UNK) for w in a] + [B.EOS], np.int16))
+        return X, Yin, Yt
     if os.environ.get('IAB_FASE2'):
         with open(os.path.join(RAIZ, 'datasets', 'corpus_v6b.json'), encoding='utf-8') as f:
             v6b = json.load(f)
