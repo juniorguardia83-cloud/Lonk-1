@@ -8,7 +8,7 @@
 # memoria personal de la conversacion, continuidad de dialogo (pools de
 # chistes/datos/adivinanzas/temas) y sugerencias de temas para conversar horas.
 import os, sys, re, json, math, random
-from collections import deque
+from collections import deque, Counter
 import numpy as np
 
 DIR = os.path.dirname(os.path.abspath(__file__))
@@ -210,6 +210,19 @@ def cargar():
                     sin = " ".join(w for w in clave.split() if w not in ART)
                     if sin and sin != clave and sin not in dic:
                         dic[sin] = dic[clave]
+            except Exception:
+                pass
+        ruta_x = os.path.join(DIR, "extra_v7.json.gz")
+        for nombre_extra in ("extra_v7.json.gz", "extra_v8.json.gz"):
+            ruta_x = os.path.join(DIR, nombre_extra)
+            if not os.path.exists(ruta_x):
+                continue
+            try:
+                import gzip
+                for p in json.load(gzip.open(ruta_x, "rt", encoding="utf-8")):
+                    clave = p["q"]
+                    if clave and clave not in dic:
+                        dic[clave] = p["a"] if isinstance(p["a"], list) else [p["a"]]
             except Exception:
                 pass
         _c["dict"] = dic
@@ -640,12 +653,15 @@ def _puntua(cand, conf, words, evitar):
     cubre = len(aw & qw) / max(1, len(qw)) if qw else 0.0
     L = len(cand)
     largo = 0.0 if 25 <= L <= 170 else -0.35
-    return s + 0.22 * cubre - 0.8 * repite + largo
+    pl = cl.split()
+    dup = 1.0 if any(a == b for a, b in zip(pl, pl[1:])) else 0.0
+    raras = sum(1 for w in aw if w not in cargar()["palabras"] and not w.isdigit() and len(w) > 2)
+    return s + 0.22 * cubre - 0.8 * repite - 0.6 * dup - min(1.05, 0.35 * raras) + largo
 
 def deliberar(words, evitar=()):
     """Piensa antes de responder: genera varios candidatos y elige el mejor."""
     cands = []
-    for t, k in ((0.8, 8), (1.0, 10), (1.2, 12)):
+    for t, k in ((0.35, 6), (0.55, 8), (0.75, 10), (0.95, 12)):
         try:
             txt, conf = generar(words, evitar=evitar, temp=t, topk=k)
             cands.append((txt, conf))
@@ -890,7 +906,10 @@ def responder(pregunta, historial=None, verbose=False, evitar=(), **_):
         return _cerrar("¿Sobre qué o sobre quién? Dime el tema y te respondo.")
     # 1) recuperacion exacta de lo aprendido (instantanea y con variantes)
     clave = " ".join(words)
+    clave_raw = " ".join(qtok(pregunta))
     variantes = c["dict"].get(clave)
+    if not variantes and clave_raw != clave:
+        variantes = c["dict"].get(clave_raw)
     if not variantes:
         sin = " ".join(w for w in clave.split() if w not in {"el", "la", "los", "las", "un", "una", "unos", "unas", "del", "al"})
         variantes = c["dict"].get(sin)
@@ -899,6 +918,8 @@ def responder(pregunta, historial=None, verbose=False, evitar=(), **_):
         sin2 = " ".join(w for w in clave.split() if w not in VACIAS)
         if sin2 and len(sin2.split()) >= 2:
             variantes = c["dict"].get(sin2)
+    if not variantes:
+        variantes = _recordar_difuso(words, verbose=verbose)
     if variantes:
         libres = [v for v in variantes if v.lower().strip() not in {e.lower().strip() for e in evitar}]
         eleccion = random.choice(libres) if libres else random.choice(variantes)
@@ -917,7 +938,9 @@ def responder(pregunta, historial=None, verbose=False, evitar=(), **_):
     oov = _fuera_de_dominio(words)
     if verbose: print(f"   (entendí: {clave} | pensé en {ntot} candidatos | seguridad {seguridad:.2f} | palabras fuera: {oov})")
     if not texto.strip(): return _cerrar(_nose())
-    if oov >= 2 or (oov >= 1 and seguridad < 0.85) or seguridad < c["gate"]:
+    voc = c["palabras"]
+    raras = [w for w in qtok(texto) if w not in voc and not w.isdigit() and len(w) > 2]
+    if len(raras) >= 2 or seguridad < c["gate"]:
         return _cerrar(_nose())
     return _cerrar(arreglar(_limpiar_cola(texto)))
 
@@ -930,6 +953,45 @@ def _nose():
     global _nose_i
     _nose_i = (_nose_i + 1) % len(NOSES)
     return NOSES[_nose_i]
+
+def _recordar_difuso(words, verbose=False):
+    """Segunda oportunidad de recall: busca claves aprendidas que compartan
+    suficientes palabras de contenido con la pregunta (paráfrasis no exactas)."""
+    c = cargar()
+    contenido = [w for w in words if w not in VACIAS and len(w) > 2]
+    if len(contenido) < 2:
+        return None
+    idx = c.get("dif")
+    if idx is None:
+        idx = {}
+        for clave in c["dict"].keys():
+            ks = clave.split()
+            if len(ks) > 8:
+                continue
+            for w in set(ks):
+                if len(w) > 2:
+                    lst = idx.get(w)
+                    if lst is None:
+                        idx[w] = [clave]
+                    elif len(lst) < 2000:
+                        lst.append(clave)
+        c["dif"] = idx
+    votos = Counter()
+    for w in set(contenido):
+        for clave in idx.get(w, ()):
+            votos[clave] += 1
+    mejor, nota = None, 0.0
+    for clave, n in votos.items():
+        if n < 2 or n != len(contenido):
+            continue
+        valor = n / len(clave.split())
+        if valor > nota:
+            mejor, nota = clave, valor
+    if not mejor:
+        return None
+    if verbose:
+        print(f"   (recall difuso: {mejor})")
+    return c["dict"].get(mejor)
 
 def _fuera_de_dominio(words):
     """Cuenta palabras clave que no están en el vocabulario aprendido."""

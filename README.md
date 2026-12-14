@@ -102,17 +102,17 @@ Sin colores ni TTY la interfaz degrada a texto plano automáticamente.
 - Respuestas verificadoras: **6/6** — matemática exacta ✓, porcentaje
   con la herramienta exacta ✓, planeta ✓, capital de francia ✓, zeus ✓
   y superlativo ✓.
-  Nota de calidad honesta: en los superlativos largos ("el pais mas
-  grande del mundo") la respuesta pasa la prueba pero a veces arrastra
-  palabras de menos confianza; queda documentado en vez de ocultarse.
+  Nota de calidad honesta: en respuestas largas de IA_B a veces arrastra
+  palabras de menos confianza al final; queda documentado en vez de
+  ocultarse.
 - Memoria entre cambios de modelo: ✓ (nombre recordado tras ir y volver).
-- Pico de RAM del proceso completo: **~874 MB** (tope 900 MB), con los
+- Pico de RAM del proceso completo: **~875 MB** (tope 900 MB), con los
   dos modelos de 96M y 92M de parámetros cargando y cambiando dentro del
   mismo proceso.
-- Modo RAM bajo: `IA_A_RAM=bajo` baja el pico de IA_A de ~829 MB a
-  **556 MB** y `IA_B_RAM=bajo` baja IA_B de ~407 MB a **206 MB**; los
-  pesos int8 se quedan comprimidos en RAM y solo se des-cuantizan al
-  usarse (cache de 2 matrices).
+- Modo RAM bajo: `IA_A_RAM=bajo` baja el pico de IA_A a **555 MB** y
+  `IA_B_RAM=bajo` baja IA_B a **199 MB**; los pesos int8 se quedan
+  comprimidos en RAM y solo se des-cuantizan al usarse (cache de 2
+  matrices).
 
 ## Cómo fue entrenado (versión 11.2 / 5.2)
 
@@ -155,6 +155,32 @@ Sin colores ni TTY la interfaz degrada a texto plano automáticamente.
   IA_A, guardado comprimido. Con `IA_B_RAM=bajo` pesa ~1/4 en RAM.
 - Total de ejemplos nuevos de la versión: **2,562,014** (meta: más de 2
   millones → cumplida).
+
+## Reentrenamiento de mejora (después de la 11.2 / 5.2)
+
+Tras la entrega, ambos modelos se re-entrenaron de nuevo para que usen
+más su red y mezclen menos palabras:
+
+- **IA_A**: 3 rondas extra de fine-tuning (2 sobre el corpus v7 completo
+  + 1 enfocado sobre un corpus nuevo **v8** de opiniones, datos curiosos
+  e invenciones por tema, en `train/gen_datos_v8.py`). Ahora responde con
+  opiniones propias ("qué opinas de los videojuegos"), datos curiosos por
+  tema e inventos creativos. El umbral de "no sé" bajó a 0.22 y la
+  deliberación usa temperaturas más frías (0.35–0.95) con penalización
+  de palabras inventadas, así que mezcla mucho menos y dice "no sé" solo
+  cuando de verdad no sabe.
+- **IA_B**: rondas de refuerzo sobre el corpus curado v6b + un corpus de
+  hechos verificados (`datasets/corpus_refuerzo_extra.json`: planetas,
+  superlativos, símbolos químicos, capitales, autores). Arreglos de
+  fondo: la corrección de tildes ya no cambia palabras funcionales
+  ("el"→"él") para que el modelo vea en inferencia lo mismo que vio al
+  entrenar, el entrenador canonicaliza los tokens igual que el motor, y
+  el generador penaliza el corte temprano de frases y usa un camino
+  casi-determinista cuando está muy seguro. Resultado: paris, rusia,
+  jupiter, amazonas, zeus y la definición de planeta salen bien.
+- IA_A además ganó memoria de recuperación: `extra_v7.json.gz` (150,000
+  ejemplos del corpus v7) y `extra_v8.json.gz` se cargan en su diccionario
+  de recall exacto, con recall difuso como segunda oportunidad.
 
 ## Cómo fue entrenado (versiones anteriores 11.1 / 5.1)
 

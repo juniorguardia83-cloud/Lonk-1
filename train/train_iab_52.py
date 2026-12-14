@@ -22,6 +22,10 @@ NE_OLD, NE_NEW = 5, 9
 ND_OLD, ND_NEW = 7, 11
 V_MAX = 22000
 N_VIEJOS = 150000
+CANON = {}
+
+def canonizar(ws):
+    return [CANON.get(w, w) for w in ws]
 
 def expandir(P, vocab_nueva, V_old):
     """Expansion que preserva la funcion exacta: D no cambia, el FF crece con
@@ -70,7 +74,13 @@ def preparar(Vn, vmap, max_pares=0):
     if os.environ.get('IAB_FASE2'):
         with open(os.path.join(RAIZ, 'datasets', 'corpus_v6b.json'), encoding='utf-8') as f:
             v6b = json.load(f)
-        pares = v6b * 2 + v6b[:len(v6b) // 2] + nuevos[:25000]
+        n_v7 = int(os.environ.get('IAB_FASE2_V7', '25000'))
+        pares = v6b * 2 + v6b[:len(v6b) // 2] + nuevos[:n_v7]
+        extra_ruta = os.path.join(RAIZ, 'datasets', 'corpus_refuerzo_extra.json')
+        if os.path.exists(extra_ruta):
+            with open(extra_ruta, encoding='utf-8') as f:
+                extra = json.load(f)
+            pares = pares + extra * 4
     else:
         if max_pares:
             nuevos = nuevos[:max_pares]
@@ -81,8 +91,8 @@ def preparar(Vn, vmap, max_pares=0):
     random.shuffle(pares)
     X, Yin, Yt = [], [], []
     for p in pares:
-        q = B.tok(p['q'])[:B.QE - 1]
-        a = B.tok(p['a'])[:B.AE - 1]
+        q = canonizar(B.tok(p['q']))[:B.QE - 1]
+        a = canonizar(B.tok(p['a']))[:B.AE - 1]
         if not q or not a:
             continue
         X.append(np.array([vmap.get(w, B.UNK) for w in q], np.int16))
@@ -114,6 +124,14 @@ def main():
     vmap = {w: i for i, w in enumerate(vocab_list)}
     V = len(vocab_list)
     print(f'vocab: {len(meta_viejo["vocab"])} -> {V}', flush=True)
+
+    sin_ac = {}
+    for w in vocab_list:
+        sin_ac.setdefault(B._sin_acentos(w), w)
+    for w in vocab_list:
+        wa = sin_ac.get(B._sin_acentos(w), w)
+        CANON[w] = wa if (wa != w and w not in ('cual', 'que') and len(w) > 3
+                          and vocab_list.index(wa) < vocab_list.index(w)) else w
 
     P_old = {k: v.astype(np.float32) for k, v in np.load(os.path.join(RAIZ, 'IA_B', 'IA_B.npz')).items()} if os.path.exists(os.path.join(RAIZ, 'IA_B', 'IA_B.npz')) else None
     if P_old is not None:

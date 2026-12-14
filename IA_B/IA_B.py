@@ -589,7 +589,7 @@ def corregir(words, vocab):
     for w in words:
         if w in vocab:
             wa = sin_ac.get(_sin_acentos(w))
-            if wa and wa != w and w not in ('cual', 'que') and idx[wa] < idx[w]:
+            if wa and wa != w and w not in ('cual', 'que') and len(w) > 3 and idx[wa] < idx[w]:
                 out.append(wa)
             else:
                 out.append(w)
@@ -612,7 +612,7 @@ def codificar(P, vocab, pregunta, vmap):
         xq = enc_layer_fwd(xq, f'e{i}', P, em, False, C)
     return xq, em
 
-def responder(pregunta, temp=0.85, top_p=0.92, maxn=60, verbose=False):
+def responder(pregunta, temp=0.6, top_p=0.88, maxn=60, verbose=False):
     c = cargar()
     P, vocab, inv = c['P'], c['vocab'], c['inv']
     enc_out, em = codificar(P, vocab, pregunta, c['vmap'])
@@ -657,6 +657,8 @@ def responder(pregunta, temp=0.85, top_p=0.92, maxn=60, verbose=False):
         z[BOS] = NEG
         if len(out) < 2:
             z[EOS] = NEG
+        elif len(out) < 6:
+            z[EOS] -= 3.0
         logits = z / max(temp, 0.05)
         for w in set(out[-12:]):
             logits[w] -= 2.5
@@ -665,13 +667,16 @@ def responder(pregunta, temp=0.85, top_p=0.92, maxn=60, verbose=False):
         logits -= logits.max()
         pr = np.exp(logits)
         pr /= pr.sum()
-        orden = np.argsort(pr)[::-1]
-        acum = np.cumsum(pr[orden])
-        keep = orden[acum <= top_p]
-        if len(keep) == 0:
-            keep = orden[:1]
-        kp = pr[keep] / pr[keep].sum()
-        nx = int(np.random.choice(keep, p=kp))
+        if pr.max() >= 0.55:
+            nx = int(np.argmax(pr))
+        else:
+            orden = np.argsort(pr)[::-1]
+            acum = np.cumsum(pr[orden])
+            keep = orden[acum <= top_p]
+            if len(keep) == 0:
+                keep = orden[:1]
+            kp = pr[keep] / pr[keep].sum()
+            nx = int(np.random.choice(keep, p=kp))
         if nx == EOS:
             break
         out.append(nx)

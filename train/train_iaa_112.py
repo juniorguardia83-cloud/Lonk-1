@@ -48,7 +48,10 @@ class BPE:
         return [self.id.get(t, 3) for w in palabras for t in self.partir(w)]
 
 def cargar_corpus(max_viejos=500000, max_nuevos=1200000):
-    m = json.load(open(os.path.join(DIR_A, 'IA_A_112.json'), encoding='utf-8'))
+    ruta_meta = os.path.join(DIR_A, 'IA_A_112.json')
+    if not os.path.exists(ruta_meta):
+        ruta_meta = os.path.join(DIR_A, 'IA_A.json')
+    m = json.load(open(ruta_meta, encoding='utf-8'))
     tq, ta = BPE(*m['q']), BPE(*m['a'])
     ejemplos = []
 
@@ -79,6 +82,24 @@ def cargar_corpus(max_viejos=500000, max_nuevos=1200000):
             continue
         ejemplos.append((qi, [BOS] + ta.codificar(atok(a))[:MAXA - 1] + [EOS]))
         n_n += 1
+
+    ruta_v8 = os.path.join(RAIZ, 'datasets', 'dialogos_a_v8.json.gz')
+    if os.path.exists(ruta_v8):
+        with gzip.open(ruta_v8, 'rt', encoding='utf-8') as f:
+            v8 = json.load(f)
+        random.shuffle(v8)
+        n_8 = 0
+        peso = int(os.environ.get('IAA_V8_PESO', '12'))
+        for p in v8:
+            a = p['a'][0] if isinstance(p['a'], list) else p['a']
+            qi = tq.codificar(qtok(p['q']))[:MAXQ]
+            if not qi:
+                continue
+            ej = [BOS] + ta.codificar(atok(a))[:MAXA - 1] + [EOS]
+            for _ in range(peso):
+                ejemplos.append((qi, ej))
+            n_8 += 1
+        print(f'v8: {n_8} ejemplos x peso {peso}', flush=True)
     print(f'ejemplos: {len(ejemplos)} (viejos {n_v}, nuevos v7 {n_n})', flush=True)
     return ejemplos
 
@@ -95,9 +116,15 @@ def collate(batch):
     return q_ids, in_ids, tg_ids
 
 def cargar_modelo():
-    m = json.load(open(os.path.join(DIR_A, 'IA_A_112.json')))
+    ruta_meta = os.path.join(DIR_A, 'IA_A_112.json')
+    if not os.path.exists(ruta_meta):
+        ruta_meta = os.path.join(DIR_A, 'IA_A.json')
+    m = json.load(open(ruta_meta))
     cfg = m['cfg']
-    P = np.load(os.path.join(DIR_A, 'IA_A_112.npz'))
+    ruta_npz = os.path.join(DIR_A, 'IA_A_112.npz')
+    if not os.path.exists(ruta_npz):
+        ruta_npz = os.path.join(DIR_A, 'IA_A_int8.npz')
+    P = np.load(ruta_npz)
     model = IAA(cfg, len(m['q'][1]), len(m['a'][1]))
     sd = {}
     for k in P.files:

@@ -65,6 +65,9 @@ def clasificar(texto):
         return 'ia_a', 'herramienta matemática exacta'
     if MATE_PALABRAS.search(t):
         return 'ia_a', 'herramienta matemática exacta'
+    if re.search(r'\b(hablame|cuentame|explicame|dime|ensename)\s+(algo\s+)?(de|del|sobre|acerca de)\s+\w+', t) \
+            and re.search(r'\b(rio|planeta|estrella|capital|pais|continente|oceano|mar|monta[nñ]a|elemento|[aá]tomo|dios|diosa|mitolog[ií]a|imperio|guerra|revoluci[oó]n|rey|reina|fara[oó]n|dinast[ií]a|universo|galaxia|dinosaurio|volc[aá]n|desierto|selva|espacio|qu[ií]mica)\b', t):
+        return 'ia_b', 'es búsqueda de conocimiento'
     for p in PATRONES_DIALOGO:
         if re.search(p, t, re.I):
             return 'ia_a', 'es charla o vida personal'
