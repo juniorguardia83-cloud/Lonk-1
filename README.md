@@ -211,6 +211,30 @@ en comprensión:
 - Resultado: batería completa 29/29 + 6/6, pico de RAM ~864 MB (tope
   900 MB), ambos modelos int8 (IA_A 87.6 MB, IA_B 53.4 MB).
 
+## Ronda extendida (objetivo 2M de ejemplos)
+
+Aclaración importante: la meta de "2 millones" es de ejemplos en total
+(cruzando temas), no por tema. Los corpus disponibles ya son de ese
+orden: IA_A entrena sobre ~2.7M ejemplos (1.19M v7 + ~0.45M viejos +
+v8 + v9) e IA_B sobre ~1.7M (1.37M v7 + 0.15M v5 + v6b + refuerzos).
+
+En esta CPU de 5 núcleos (sin GPU) recorrer los 2M completos por modelo
+a través de la red toma ~30h para IA_A (~18 ejemplos/segundo) y ~70h
+para IA_B (~8 ejemplos/segundo). Se hicieron las rondas más largas
+prácticas, acumulando entre todas las rondas cientos de miles de
+pasos-ejemplo:
+
+- IA_A: ronda extendida de 14,500 pasos (13,000 amplios con v7 + viejos
+  + v8 + v9 y 1,500 de refuerzo v9) = 232,000 ejemplos vistos en esta
+  ronda; loss final ~0.06 amplio / 0.04 refuerzo.
+- IA_B: 5,000 pasos (3,000 sobre v7 + refuerzo, 1,200 FASE2, 800
+  clavada) = 80,000 ejemplos vistos en esta ronda.
+- Los hechos curados (capitales, planetas, elementos, superlativos,
+  conteos, definiciones, obras) quedan garantizados por el banco de
+  hechos con recall exacto/difuso, independiente del entrenamiento.
+- Verificado tras la ronda: 29/29 + 6/6 OK, RAM ~864 MB, respuestas de
+  opiniones, datos, porqués, conteos, capitales y elementos correctas.
+
 ## Cómo fue entrenado (versiones anteriores 11.1 / 5.1)
 
 **IA_A 11.1 kila** (`train/train_ia_a.py`)

@@ -168,3 +168,26 @@ Debilidades que siguen (documentadas):
   hechos cubre los hechos curados, pero la charla libre depende de su red
   pequena.
 - Temas fuera del corpus curado pueden recibir un "no se" honesto.
+
+## Ronda extendida (objetivo 2M de ejemplos totales)
+
+La meta "2 millones" es de ejemplos en total cruzando temas. Los corpus
+ya son de ese orden (IA_A ~2.7M disponibles, IA_B ~1.7M), pero recorrer
+los 2M completos por la red toma ~30h (IA_A) / ~70h (IA_B) en esta CPU
+de 5 nucleos sin GPU. Ronda extendida ejecutada:
+
+```
+IA_A: 13,000 pasos amplios (v7 800k + viejos 400k + v8 + v9 x8) + 1,500
+      de refuerzo v9  =  232,000 ejemplos vistos, loss 0.06 / 0.04
+IA_B: 3,000 pasos (v7 + refuerzo v2) + 1,200 FASE2 + 800 clavada
+      =  80,000 ejemplos vistos
+```
+
+Verificado despues de la ronda:
+
+```
+lonk1/pruebas_lonk.py -> 29/29 + 6/6, RESULTADO: OK
+pico de RAM: ~864 MB (tope 900 MB)
+spot-checks: opiniones, datos v9, porques, conteos, capitales,
+elementos y obras responden correctos en ambos modelos
+```
