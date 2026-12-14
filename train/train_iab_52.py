@@ -71,6 +71,12 @@ def expandir(P, vocab_nueva, V_old):
 def preparar(Vn, vmap, max_pares=0):
     with gzip.open(os.path.join(RAIZ, 'datasets', 'corpus_b_v7.json.gz'), 'rt', encoding='utf-8') as f:
         nuevos = json.load(f)
+    peso_ref2 = int(os.environ.get('IAB_REF2_PESO', '4'))
+    ref2_ruta = os.path.join(RAIZ, 'datasets', 'corpus_refuerzo_v2.json')
+    ref2 = []
+    if peso_ref2 and os.path.exists(ref2_ruta):
+        with open(ref2_ruta, encoding='utf-8') as f:
+            ref2 = json.load(f) * peso_ref2
     if os.environ.get('IAB_FASE2'):
         with open(os.path.join(RAIZ, 'datasets', 'corpus_v6b.json'), encoding='utf-8') as f:
             v6b = json.load(f)
@@ -88,6 +94,7 @@ def preparar(Vn, vmap, max_pares=0):
             viejos = json.load(f)
         random.shuffle(viejos)
         pares = nuevos + (viejos[:N_VIEJOS] if not max_pares else [])
+    pares = pares + ref2
     random.shuffle(pares)
     X, Yin, Yt = [], [], []
     for p in pares:

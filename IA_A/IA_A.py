@@ -213,7 +213,7 @@ def cargar():
             except Exception:
                 pass
         ruta_x = os.path.join(DIR, "extra_v7.json.gz")
-        for nombre_extra in ("extra_v7.json.gz", "extra_v8.json.gz"):
+        for nombre_extra in ("extra_v7.json.gz", "extra_v8.json.gz", "extra_v9.json.gz"):
             ruta_x = os.path.join(DIR, nombre_extra)
             if not os.path.exists(ruta_x):
                 continue

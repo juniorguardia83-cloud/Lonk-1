@@ -47,7 +47,14 @@ class BPE:
     def codificar(self, palabras):
         return [self.id.get(t, 3) for w in palabras for t in self.partir(w)]
 
-def cargar_corpus(max_viejos=500000, max_nuevos=1200000):
+def cargar_corpus(max_viejos=None, max_nuevos=None):
+    if max_viejos is None:
+        max_viejos = int(os.environ.get('IAA_VIEJOS_CAP', '500000'))
+    if max_nuevos is None:
+        max_nuevos = int(os.environ.get('IAA_V7_CAP', '1200000'))
+    if os.environ.get('IAA_REF_V9'):
+        max_viejos = 0
+        max_nuevos = 0
     ruta_meta = os.path.join(DIR_A, 'IA_A_112.json')
     if not os.path.exists(ruta_meta):
         ruta_meta = os.path.join(DIR_A, 'IA_A.json')
@@ -55,33 +62,39 @@ def cargar_corpus(max_viejos=500000, max_nuevos=1200000):
     tq, ta = BPE(*m['q']), BPE(*m['a'])
     ejemplos = []
 
-    with gzip.open(os.path.join(DIR_A, 'dialogos.json.gz'), 'rt', encoding='utf-8') as f:
-        viejos = json.load(f)
-    random.shuffle(viejos)
-    n_v = 0
-    for p in viejos:
-        if n_v >= max_viejos:
-            break
-        a = p['a'] if isinstance(p['a'], list) else [p['a']]
-        qi = tq.codificar(qtok(p['q']))[:MAXQ]
-        if not qi:
-            continue
-        ejemplos.append((qi, [BOS] + ta.codificar(atok(a[0]))[:MAXA - 1] + [EOS]))
-        n_v += 1
+    if max_viejos:
+        with gzip.open(os.path.join(DIR_A, 'dialogos.json.gz'), 'rt', encoding='utf-8') as f:
+            viejos = json.load(f)
+        random.shuffle(viejos)
+        n_v = 0
+        for p in viejos:
+            if n_v >= max_viejos:
+                break
+            a = p['a'] if isinstance(p['a'], list) else [p['a']]
+            qi = tq.codificar(qtok(p['q']))[:MAXQ]
+            if not qi:
+                continue
+            ejemplos.append((qi, [BOS] + ta.codificar(atok(a[0]))[:MAXA - 1] + [EOS]))
+            n_v += 1
+    else:
+        n_v = 0
 
-    with gzip.open(os.path.join(RAIZ, 'datasets', 'dialogos_a_v7.json.gz'), 'rt', encoding='utf-8') as f:
-        nuevos = json.load(f)
-    random.shuffle(nuevos)
-    n_n = 0
-    for p in nuevos:
-        if n_n >= max_nuevos:
-            break
-        a = p['a'][0] if isinstance(p['a'], list) else p['a']
-        qi = tq.codificar(qtok(p['q']))[:MAXQ]
-        if not qi:
-            continue
-        ejemplos.append((qi, [BOS] + ta.codificar(atok(a))[:MAXA - 1] + [EOS]))
-        n_n += 1
+    if max_nuevos:
+        with gzip.open(os.path.join(RAIZ, 'datasets', 'dialogos_a_v7.json.gz'), 'rt', encoding='utf-8') as f:
+            nuevos = json.load(f)
+        random.shuffle(nuevos)
+        n_n = 0
+        for p in nuevos:
+            if n_n >= max_nuevos:
+                break
+            a = p['a'][0] if isinstance(p['a'], list) else p['a']
+            qi = tq.codificar(qtok(p['q']))[:MAXQ]
+            if not qi:
+                continue
+            ejemplos.append((qi, [BOS] + ta.codificar(atok(a))[:MAXA - 1] + [EOS]))
+            n_n += 1
+    else:
+        n_n = 0
 
     ruta_v8 = os.path.join(RAIZ, 'datasets', 'dialogos_a_v8.json.gz')
     if os.path.exists(ruta_v8):
@@ -100,6 +113,24 @@ def cargar_corpus(max_viejos=500000, max_nuevos=1200000):
                 ejemplos.append((qi, ej))
             n_8 += 1
         print(f'v8: {n_8} ejemplos x peso {peso}', flush=True)
+
+    ruta_v9 = os.path.join(RAIZ, 'datasets', 'dialogos_a_v9.json.gz')
+    if os.path.exists(ruta_v9):
+        with gzip.open(ruta_v9, 'rt', encoding='utf-8') as f:
+            v9 = json.load(f)
+        random.shuffle(v9)
+        n_9 = 0
+        peso9 = int(os.environ.get('IAA_V9_PESO', '8'))
+        for p in v9:
+            a = p['a'][0] if isinstance(p['a'], list) else p['a']
+            qi = tq.codificar(qtok(p['q']))[:MAXQ]
+            if not qi:
+                continue
+            ej = [BOS] + ta.codificar(atok(a))[:MAXA - 1] + [EOS]
+            for _ in range(peso9):
+                ejemplos.append((qi, ej))
+            n_9 += 1
+        print(f'v9: {n_9} ejemplos x peso {peso9}', flush=True)
     print(f'ejemplos: {len(ejemplos)} (viejos {n_v}, nuevos v7 {n_n})', flush=True)
     return ejemplos
 
