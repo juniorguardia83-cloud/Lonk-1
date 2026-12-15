@@ -54,6 +54,11 @@ CASOS_RESPUESTA = [
     ('cuanto es el 50 por ciento de 40', ['20', 'veinte']),
     ('cual es el pais mas grande del mundo', ['rusia']),
     ('quien es zeus', ['dios', 'olimpo', 'rayo']),
+    ('que es un flurbito', ['no lo se']),
+    ('hablame de peru', ['sudamerica']),
+    ('y cual es su capital?', ['lima']),
+    ('si tengo 3 manzanas y como 1 cuantas quedan', ['2 manzanas']),
+    ('cual es mi color favorito', ['no me lo has dicho', 'me dijiste']),
 ]
 
 def pico_ram_mb():

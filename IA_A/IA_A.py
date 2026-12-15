@@ -831,6 +831,48 @@ def reaccionar(pregunta):
     return None
 
 
+def arreglos(pregunta):
+    """Casos donde la red fallaba: problemas simples, datos que no puede saber,
+    favoritos del usuario y texto sin sentido."""
+    t = sin_acentos(pregunta.lower()).strip(" \u00a1!\u00bf?.")
+    m = re.search(r"\btengo (\d+) ([a-z]+) y (?:me )?(como|comi|regalo|regale|pierdo|perdi|doy|di|gasto|gaste|vendo|vendi|gano|gane|compro|compre|dan|regalan|encuentro|encontre) (\d+)", t)
+    if m:
+        antes, cosa, verbo, cambio = int(m.group(1)), m.group(2), m.group(3), int(m.group(4))
+        suma = verbo in ("gano", "gane", "compro", "compre", "dan", "regalan", "encuentro", "encontre")
+        total = antes + cambio if suma else antes - cambio
+        if total < 0: return f"No alcanza: tienes {antes} {cosa} y son {cambio}."
+        return f"Te quedan {total} {cosa}." if not suma else f"Ahora tienes {total} {cosa}."
+    if re.search(r"\bcuantos parametros\b", t):
+        return "Tengo unos 96 millones de parametros."
+    if re.search(r"\bquien (gano|gana)\b|\bresultado\b|\bcuanto quedo\b", t) and re.search(r"\b(anoche|ayer|hoy|esta semana)\b", t):
+        return "Eso no lo se: no tengo internet ni noticias recientes."
+    m = re.search(r"\bmi ([a-z]+) favorit[oa] es (?:el |la )?([a-z ]+)$", t)
+    if m:
+        MEM.setdefault("favoritos", {})[m.group(1)] = m.group(2)
+        return f"Anotado: tu {m.group(1)} favorito es {m.group(2)}."
+    m = re.search(r"\bcual es mi ([a-z]+) favorit[oa]\b", t)
+    if m:
+        v = MEM.get("favoritos", {}).get(m.group(1))
+        if v: return f"Me dijiste que es {v}."
+        return f"Todavia no me lo has dicho. \u00bfCual es tu {m.group(1)} favorito?"
+    if re.search(r"\bno entiendo (mi|la|esta) tarea\b", t):
+        return "Claro, te ayudo. \u00bfDe que curso es y que parte no entiendes?"
+    if re.match(r"(buenas noches|hasta manana)$", t):
+        return "\u00a1Buenas noches! Que descanses."
+    if re.match(r"(me siento|estoy) (muy )?sol[oa]$", t):
+        return "Lo siento, sentirse asi pesa. Escribele o llama hoy a alguien de confianza, aunque sea un saludo. Aqui sigo si quieres contarme."
+    if re.match(r"(me siento|estoy) (muy )?orgullos[oa]", t):
+        return "\u00a1Que bueno! Te lo ganaste. \u00bfQue lograste?"
+    if re.search(r"\bque (me recomiendas|hago|puedo hacer)\b.*\baburr", t):
+        return "Prueba una de estas: sal a caminar, aprende un truco nuevo, cocina algo facil o llama a un amigo. \u00bfCual te llama mas?"
+    if re.match(r"que (opinas|piensas) (del|de el|sobre el) futbol$", t):
+        return "Me parece un gran deporte: junta a la gente y se juega con muy poco. \u00bfTu de que equipo eres?"
+    palabras = qtok(pregunta)
+    conocidas = cargar()["palabras"]
+    if palabras and all(len(w) >= 5 and w not in conocidas for w in palabras) and re.search(r"[qwxz]{1}|[bcdfghjklmnpqrstvwxz]{4}", " ".join(palabras)):
+        return "No entendi eso. \u00bfMe lo escribes de otra forma?"
+    return None
+
 def responder(pregunta, historial=None, verbose=False, evitar=(), **_):
     c = cargar()
     t0 = sin_acentos(pregunta.lower()).strip()
@@ -839,6 +881,8 @@ def responder(pregunta, historial=None, verbose=False, evitar=(), **_):
     if (re.match(r"\s*(kien|quien|qui[eé]n)\s+(te\s+|me\s+)?(cre[oó]|creaste|hiz[oó]|program[oó]|construy[oó]|fabric[oó]|invent[oó]|dise[nñ]o\b|desarroll[oó])", t0)
             or re.search(r"(tu creador|tu creadora|quien es el creador|qui[eé]n es el creador|c[oó]mo (te )?crearon|como fuiste creada|cre[oó] la ia_a|creo a la ia_a)", t0)):
         return _cerrar("Fui creada por alguien muy curioso.")
+    r = arreglos(pregunta)
+    if r: return _cerrar(r)
     r = calcular(pregunta)
     if r: return _cerrar(r)
     r = unidades(pregunta)

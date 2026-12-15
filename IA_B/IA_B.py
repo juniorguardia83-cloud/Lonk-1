@@ -576,15 +576,15 @@ def _sin_acentos(s):
 
 def corregir(words, vocab):
     c = _cache.get('corr')
-    if c is None or c[0] is not vocab:
+    if c is None or c[3] is not vocab:
         cand = [w for w in vocab if w not in ('<pad>', '<s>', '</s>', '<unk>')]
         sin_ac = {}
         for w in cand:
             sin_ac.setdefault(_sin_acentos(w), w)
         idx = {w: i for i, w in enumerate(vocab)}
-        c = (cand, sin_ac, idx)
+        c = (cand, sin_ac, idx, vocab, {})
         _cache['corr'] = c
-    cand, sin_ac, idx = c
+    cand, sin_ac, idx, _, memo = c
     out = []
     for w in words:
         if w in vocab:
@@ -597,8 +597,10 @@ def corregir(words, vocab):
         if _sin_acentos(w) in sin_ac:
             out.append(sin_ac[_sin_acentos(w)])
             continue
-        m = difflib.get_close_matches(w, cand, n=3, cutoff=0.78)
-        out.append(m[0] if m else '<unk>')
+        if w not in memo:
+            m = difflib.get_close_matches(w, cand, n=3, cutoff=0.78)
+            memo[w] = m[0] if m else '<unk>'
+        out.append(memo[w])
     return out
 
 def codificar(P, vocab, pregunta, vmap):
@@ -655,6 +657,11 @@ def _buscar_hecho(pregunta, vocab):
                 mejor = (k, a)
     return mejor[1] if mejor else None
 
+# Seguridad minima (media geometrica de la probabilidad por palabra) para dar
+# una respuesta de la red. Por debajo, la red casi siempre inventa.
+SEGURIDAD_MIN = 0.80
+NO_SE = "Eso no lo se todavia. Prefiero no inventar."
+
 def responder(pregunta, temp=0.6, top_p=0.88, maxn=60, verbose=False):
     c = cargar()
     P, vocab, inv = c['P'], c['vocab'], c['inv']
@@ -672,6 +679,7 @@ def responder(pregunta, temp=0.6, top_p=0.88, maxn=60, verbose=False):
     Vs = [[] for _ in range(ND)]
     tokn = BOS
     out = []
+    logs = []
     hd = D // H
     for paso in range(maxn):
         h = P['emb'][[tokn]] + P['posa'][[min(paso, AE)]]
@@ -725,8 +733,12 @@ def responder(pregunta, temp=0.6, top_p=0.88, maxn=60, verbose=False):
             nx = int(np.random.choice(keep, p=kp))
         if nx == EOS:
             break
+        real = z - z.max()
+        logs.append(real[nx] - np.log(np.exp(real).sum()))
         out.append(nx)
         tokn = nx
+    if not out or UNK in out or np.exp(np.mean(logs)) < SEGURIDAD_MIN:
+        return NO_SE
     return detok([inv[i] for i in out])
 
 def chat():
