@@ -2,8 +2,8 @@
 """
 Lonk 1 - el coordinador del equipo.
 Recibe un texto, decide a qué modelo corresponde y lo manda:
-  - IA_A 11.1 kila : diálogos, charla, emociones, planes, herramienta exacta (mate)
-  - IA_B 5.1 kion  : conocimiento general del mundo (espacio, historia, mitología,
+  - IA_A 11.2 kila : diálogos, charla, emociones, planes, herramienta exacta (mate)
+  - IA_B 5.2 kion  : conocimiento general del mundo (espacio, historia, mitología,
                      religión, países, animales, empresas, agencias, IA, mate grande)
 No los une ni los fusiona: los hace trabajar en equipo, cada uno en lo suyo.
 Solo hay UN modelo en memoria a la vez: al cambiar, el otro se libera de verdad.
@@ -12,6 +12,13 @@ La memoria personal de la charla (nombre, edad, lugar, gustos) sobrevive a los c
 import os, re, sys, json, gc, argparse
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
+try:
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
+# IA_A en modo RAM bajo por defecto, para no pasar el tope (IA_A_RAM=normal lo desactiva)
+os.environ.setdefault('IA_A_RAM', 'bajo')
 MEMORIA_SESION = os.path.join(AQUI, 'memoria_sesion.json')
 
 def _ruta_motor(nombre):
@@ -35,6 +42,9 @@ PATRONES_CONOCIMIENTO = [
     r'reino de la naturaleza|clasificaci[oó]n|transformer|red neuronal|inteligencia artificial|machine learning|ia generativa)\b',
 ]
 PATRONES_DIALOGO = [
+    r'\b(qu[eé] (opinas|piensas|me recomiendas|me aconsejas)|recomi[eé]ndame|aconsejame|ay[uú]dame|me ayudas)\b',
+    r'\b(mi|mis) (\w+ )?favorit[oa]s?\b|\bmi (tarea|trabajo|examen|profesora?)\b',
+    r'\btengo \d+ \w+ y\b',
     r'^\s*(hola|holi|holis|holaa+|buenas|buenos d[ií]as|buenas tardes|buenas noches|hey|ey|que tal|que onda|como estas|c[oó]mo est[aá]s|como te va|que haces|charlamos|hablamos|que tal tu d[ií]a)\b',
     r'\b(me llamo|mi nombre es|me dicen|soy \w+ y|tengo \d+ a[nñ]os|vivo en|soy de|mi (hermano|hermana|mam[aá]|pap[aá]|t[ií]o|t[ií]a|primo|prima|abuelo|abuela|gato|gata|perro|perra|mascota|conejo)|mi cumplea[nñ]os|me siento|me duele|me gusta|me encanta|amo)\b',
     r'\b(estoy|me siento|me encuentro) ?(triste|feliz|content[oa]|cansad[oa]|enojad[oa]|nervios[oa]|emocionad[oa]|estresad[oa]|aburrid[oa]|mal|fatal|genial|de (buen|mal) humor)\b',
@@ -65,6 +75,9 @@ def clasificar(texto):
         return 'ia_a', 'herramienta matemática exacta'
     if MATE_PALABRAS.search(t):
         return 'ia_a', 'herramienta matemática exacta'
+    if re.search(r'\b(hablame|cuentame|explicame|dime|ensename)\s+(algo\s+)?(de|del|sobre|acerca de)\s+\w+', t) \
+            and re.search(r'\b(rio|planeta|estrella|capital|pais|continente|oceano|mar|monta[nñ]a|elemento|[aá]tomo|dios|diosa|mitolog[ií]a|imperio|guerra|revoluci[oó]n|rey|reina|fara[oó]n|dinast[ií]a|universo|galaxia|dinosaurio|volc[aá]n|desierto|selva|espacio|qu[ií]mica)\b', t):
+        return 'ia_b', 'es búsqueda de conocimiento'
     for p in PATRONES_DIALOGO:
         if re.search(p, t, re.I):
             return 'ia_a', 'es charla o vida personal'
@@ -91,6 +104,11 @@ def _descargar_actual():
         sys.modules.pop('IA_A', None)
         sys.modules.pop('IA_B', None)
     gc.collect()
+    try:
+        import ctypes
+        ctypes.CDLL('libc.so.6').malloc_trim(0)
+    except Exception:
+        pass
     _ACTUAL = None
 
 def _guardar_memoria():
@@ -118,8 +136,39 @@ def _cargar(modelo):
 def memoria_activa():
     return _ACTUAL
 
+# ---------------- continuidad de tema ----------------
+_TEMA = None
+RE_TEMA = re.compile(r'^(?:oye |dime )?(?:h[aá]blame (?:de|sobre)|cu[eé]ntame (?:de|sobre)|qu[eé] es|qui[eé]n (?:es|fue))\s+(.+?)[?.! ]*$', re.I)
+RE_CORTA = re.compile(r'^(?:y )?(cu[aá]nto (?:mide|pesa|vive|dura)|d[oó]nde vive|cu[aá]ndo (?:vivi[oó]|naci[oó]|muri[oó]))[?.! ]*$', re.I)
+
+def con_contexto(texto):
+    """Completa preguntas de seguimiento ("y su capital?") con el ultimo tema."""
+    global _TEMA
+    t = texto.strip()
+    m = RE_TEMA.match(t)
+    if m and not re.search(r'\bsu\b', m.group(1)):
+        _TEMA = m.group(1)
+        return texto
+    if not _TEMA:
+        return texto
+    base = t.strip('¿?.! ')
+    corta = RE_CORTA.match(base)
+    if corta:
+        return f'{corta.group(1)} {_TEMA}'
+    sin_y = re.sub(r'^y\s+', '', base, flags=re.I)
+    pos = re.search(r'\bsu (\w+)', sin_y, re.I)
+    if pos:
+        _p = pos.group(1).lower()
+        _fem = {"capital", "ciudad", "region", "provincia", "poblacion", "superficie", "area", "altura", "longitud", "latitud", "moneda", "religion", "mitologia", "historia", "cultura", "economia", "geografia", "astronomia", "biologia", "quimica", "fisica", "atmosfera", "galaxia", "estrella", "planeta"}
+        art = 'la' if (_p in _fem or _p.endswith(('a', 'ion', 'ión', 'dad'))) else 'el'
+        return sin_y[:pos.start()] + f'{art} {pos.group(1)} de {_TEMA}' + sin_y[pos.end():]
+    if sin_y != base and re.match(r'(por qu[eé]|c[oó]mo|cu[aá]ndo|d[oó]nde|para qu[eé])\b', sin_y, re.I):
+        return f'{sin_y} {_TEMA}'
+    return texto
+
 def responder_1(texto, temp_b=0.5):
     """Responde solo con el texto (la interfaz no anuncia modelos)."""
+    texto = con_contexto(texto)
     modelo, _ = clasificar(texto)
     eng = _cargar(modelo)
     if modelo == 'ia_a':
@@ -131,21 +180,24 @@ def responder_1(texto, temp_b=0.5):
 
 def responder(texto, verbose=False, temp_b=0.5):
     """Responde y reporta qué modelo atendió (para pruebas)."""
+    texto = con_contexto(texto)
     modelo, razon = clasificar(texto)
     eng = _cargar(modelo)
     if modelo == 'ia_a':
         r = eng.responder(texto)
         _guardar_memoria()
-        nombre = 'IA_A 11.1 kila'
+        nombre = 'IA_A 11.2 kila'
     else:
         r = eng.responder(texto, temp=temp_b)
-        nombre = 'IA_B 5.1 kion'
+        nombre = 'IA_B 5.2 kion'
     if verbose:
         print(f'  [lonk -> {nombre} porque {razon}]')
     return r, nombre, razon
 
 def reset():
     """Borra la memoria personal guardada y la del motor activo."""
+    global _TEMA
+    _TEMA = None
     try: os.remove(MEMORIA_SESION)
     except OSError: pass
     eng = _ENG.get('ia_a')

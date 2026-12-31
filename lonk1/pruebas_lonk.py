@@ -6,7 +6,22 @@ Pruebas de Lonk 1.
                        para comprobar que generaliza y no memorizó.
   - CASOS_RESPUESTA  : (texto, fragmentos esperados) — basta con que uno aparezca.
 """
-import os, sys, resource
+import os, sys
+try:
+    import resource
+except ImportError:  # Windows no tiene el modulo resource
+    try:
+        import psutil, types
+        class _U:
+            pass
+        def _getrusage(_=0):
+            u = _U()
+            u.ru_maxrss = int(psutil.Process().memory_info().rss / 1024)
+            return u
+        resource = types.SimpleNamespace(getrusage=_getrusage, RUSAGE_SELF=0)
+    except ImportError:
+        import types
+        resource = types.SimpleNamespace(getrusage=lambda _=0: type('U', (), {'ru_maxrss': 0})(), RUSAGE_SELF=0)
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
@@ -54,10 +69,18 @@ CASOS_RESPUESTA = [
     ('cuanto es el 50 por ciento de 40', ['20', 'veinte']),
     ('cual es el pais mas grande del mundo', ['rusia']),
     ('quien es zeus', ['dios', 'olimpo', 'rayo']),
+    ('que es un flurbito', ['no lo se']),
+    ('hablame de peru', ['sudamerica']),
+    ('y cual es su capital?', ['lima']),
+    ('si tengo 3 manzanas y como 1 cuantas quedan', ['2 manzanas']),
+    ('cual es mi color favorito', ['no me lo has dicho', 'me dijiste']),
 ]
 
 def pico_ram_mb():
-    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
+    try:
+        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
+    except TypeError:
+        return resource.getrusage(0).ru_maxrss // 1024
 
 def main():
     fallos = 0

@@ -1,4 +1,17 @@
-# CUANTIFICACIÓN — IA_A 11 kila
+# CUANTIFICACIÓN — IA_A 11.2 kila
+
+## 11.2 kila (actual)
+
+- **Total: 96,264,192 parámetros** · d=576 · 8 cabezas · GQA 4kv · 11 encoder + 11 decoder · SwiGLU 1536.
+- Tokenizadores BPE ampliados: pregunta 2,794 tokens (2,629 fusiones) · respuesta 5,636 tokens (5,471 fusiones).
+- Cuantización int8 por fila (escala = max|w|/127) + compresión zip: **archivo 86.8 MB** (float32 serían ~385 MB).
+- En ejecución se des-cuantiza a float32 al cargar (streaming, bloque a bloque). Con `IA_A_RAM=bajo` los
+  pesos se quedan en int8 en RAM y se des-cuantizan solo al usarse (cache de 2 matrices).
+- Entrenada con `train/train_iaa_112.py`: 4,000 pasos, batch 8, 1,642,713 ejemplos, loss final ≈ 0.32.
+
+---
+
+# CUANTIFICACIÓN — IA_A 11 kila (historia)
 
 Medición de la versión completa: pesos entrenados, cuantización int8, corpus y motor de conversación.
 

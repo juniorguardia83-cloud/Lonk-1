@@ -2,6 +2,9 @@ __pycache__/
 *.pyc
 IA_A/IA_A.npz
 lonk1/memoria_sesion.json
+lonk1/charlas_autorizadas.jsonl
+lonk1/datos_comunidad/
+lonk1/clave_local.py
 *.ckpt
 *.pt
 lonk1/datos_comunidad/

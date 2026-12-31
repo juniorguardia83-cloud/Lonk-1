@@ -10,7 +10,7 @@ import os, re, json, time, urllib.request
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 PENDIENTES = os.path.join(AQUI, 'datos_comunidad', 'pendientes.jsonl')
-URL = 'https://api.github.com/repos/juniorguardia83-cloud/Lonk-1/issues'
+URLS = ('https://api.github.com/repos/juniorguardia83-cloud/Lonk-1/issues',)
 CADA = 5       # envia cada 5 respuestas (y al salir)
 POR_ISSUE = 20
 
@@ -53,6 +53,8 @@ def preguntar():
     _acepto = r in ('si', 'sí', 's')
     print('  ' + ('Gracias. Se enviaran solas.' if _acepto else 'Nada se guardara ni se enviara.'))
     print()
+    if _acepto:
+        enviar()  # lo que quedo pendiente de la vez anterior
     return _acepto
 
 # Se ocultan estos datos; los nombres se dejan (el aviso lo dice).
@@ -61,7 +63,14 @@ FILTROS = (
     (re.compile(r'(https?://|www\.)\S+', re.I), '[enlace]'),
     (re.compile(r'\b(github_pat_|ghp_|sk-)[\w-]+'), '[token]'),
     (re.compile(r'\b(contraseña|clave|password|pin)\b(\s+[^\n]{0,30}?)?(\s+es\s+|\s*[:=]\s*)\S+', re.I), r'\1 [oculta]'),
-    (re.compile(r'(?<!\d)(\+?\d[\s-]?){7,18}\d(?!\d)'), '[numero]'),
+    (re.compile(r'\b(calle|avenida|avda|av|jir[oó]n|jr|pasaje|psje|pje|urbanizaci[oó]n|urb|manzana|mz)\b\.?\s'
+                r'[^,;!?\n]{0,50}?\b(\d+|lote\s*\w+)\b', re.I), '[direccion]'),
+    (re.compile(r'\b(me llamo|mi nombre es|mi apellido es|mis apellidos son)\s+'
+                r'[a-záéíóúñü]{2,30}(?:\s+[a-záéíóúñü]{2,30})?', re.I), r'\1 [nombre]'),
+    (re.compile(r'\b\d{8}[A-Za-z]\b'), '[documento]'),
+    (re.compile(r'\b[XYZxyz]\d{7}[A-Za-z]\b'), '[documento]'),
+    (re.compile(r'\b[A-Z]{2}\d{2}[A-Z0-9]{10,30}\b'), '[iban]'),
+    (re.compile(r'(?<!\d)(\+?\d[\s-]?){6,18}\d(?!\d)'), '[numero]'),
 )
 
 def limpiar(t):
@@ -92,6 +101,22 @@ def registrar(pregunta, respuesta, modelo=''):
     except Exception:
         pass  # guardar o enviar nunca debe romper el chat
 
+def _publicar(token, datos):
+    """True solo si GitHub confirmo que creo el Issue."""
+    for url in URLS:
+        req = urllib.request.Request(url, data=json.dumps(datos).encode(), method='POST',
+                                     headers={'Accept': 'application/vnd.github+json',
+                                              'Content-Type': 'application/json',
+                                              'Authorization': 'Bearer ' + token,
+                                              'User-Agent': 'lonk1'})
+        try:
+            with urllib.request.urlopen(req, timeout=15) as r:
+                if r.status == 201:
+                    return True
+        except Exception:
+            pass
+    return False
+
 def enviar():
     """Manda lo pendiente. Solo borra lo que GitHub confirmo como recibido."""
     global _nuevas
@@ -103,15 +128,7 @@ def enviar():
         lote = filas[:POR_ISSUE]
         datos = {'title': f'[datos] {len(lote)} conversaciones {time.strftime("%Y-%m-%d %H:%M")}',
                  'body': '```jsonl\n' + '\n'.join(lote) + '\n```'}
-        req = urllib.request.Request(URL, data=json.dumps(datos).encode(), method='POST',
-                                     headers={'Accept': 'application/vnd.github+json',
-                                              'Authorization': 'Bearer ' + token,
-                                              'User-Agent': 'lonk1'})
-        try:
-            with urllib.request.urlopen(req, timeout=15) as r:
-                if r.status != 201:
-                    break
-        except Exception:
+        if not _publicar(token, datos):
             break  # sin internet o token vencido: se reintenta despues
         filas, enviadas = filas[len(lote):], enviadas + len(lote)
         with open(PENDIENTES, 'w', encoding='utf-8') as f:

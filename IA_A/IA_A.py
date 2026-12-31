@@ -1,19 +1,21 @@
-# IA_A 11.1 Kila: transformer moderno (estilo LLaMA/Gemma) con tokenizador BPE propio.
+# IA_A 11.2 Kila: transformer moderno (estilo LLaMA/Gemma) con tokenizador BPE propio.
 # Arquitectura: RMSNorm pre-norm, RoPE (posiciones rotatorias), SwiGLU y GQA
-# (atencion agrupada), ~58 millones de parametros. Solo necesita numpy para
-# responder; se entrena con entrenar_v12.py y se cuantiza con cuantizar_int8.py.
-# Novedades 11.1 Kila: pesos cuantizados a int8 (4x menos memoria), deliberación
-# (piensa en candidatos antes de responder), identidad nueva y más de 340 mil ejemplos,
+# (atencion agrupada), ~96 millones de parametros. Solo necesita numpy para
+# responder; se entrena con train/train_iaa_112.py y se cuantiza a int8.
+# Novedades 11.2 Kila: pesos cuantizados a int8, deliberacion
+# (piensa en candidatos antes de responder), identidad nueva y más de 1.6 millones
+# de ejemplos, tokenizador BPE ampliado, modo RAM bajo (IA_A_RAM=bajo) y
 # memoria personal de la conversacion, continuidad de dialogo (pools de
 # chistes/datos/adivinanzas/temas) y sugerencias de temas para conversar horas.
 import os, sys, re, json, math, random
-from collections import deque
+from collections import deque, Counter
 import numpy as np
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 MAXQ, MAXA = 32, 90
 MAXGEN = 64          # tope de tokens al generar (respuestas mas cortas = mas rapidas)
-VERSION = "11.1 kila"
+VERSION = "11.2 kila"
+RAM_BAJO = os.environ.get("IA_A_RAM", "").lower() in ("bajo", "low", "1", "si", "yes")
 
 # ---- atajos de chat y errores comunes ----
 ATAJOS = {"k": "que", "q": "que", "qes": "que es", "ke": "que", "kiero": "quiero", "qiero": "quiero",
@@ -85,7 +87,7 @@ class BPE:
 
 CAP_FIJO = {"ia": "IA", "ia_a": "IA_A", "python": "Python", "termux": "Termux", "numpy": "NumPy",
             "github": "GitHub", "android": "Android", "wifi": "WiFi", "html": "HTML", "css": "CSS",
-            "sql": "SQL", "pc": "PC", "ia_a_10_kila": "IA_A 10 Kila", "ia_a_11_kila": "IA_A 11 kila", "ia_a_11_1_kila": "IA_A 11.1 kila", "kila": "Kila",
+            "sql": "SQL", "pc": "PC", "ia_a_10_kila": "IA_A 10 Kila", "ia_a_11_kila": "IA_A 11 kila", "ia_a_11_1_kila": "IA_A 11.1 kila", "ia_a_11_2_kila": "IA_A 11.2 kila", "kila": "Kila",
             "europa": "Europa", "asia": "Asia", "áfrica": "África", "africa": "África",
             "américa": "América", "america": "América", "oceania": "Oceanía", "oceanía": "Oceanía",
             "mesoamérica": "Mesoamérica", "mesoamerica": "Mesoamérica", "moto": "Motorola",
@@ -93,21 +95,85 @@ CAP_FIJO = {"ia": "IA", "ia_a": "IA_A", "python": "Python", "termux": "Termux", 
             "corona": "corona", "nacional": "nacional", "latina": "latina", "maya": "maya"}
 
 _c = {}
+
+class Wq8:
+    """Matriz int8 en RAM; se dequantiza solo al usarse (modo RAM bajo)."""
+    _lruc = []
+    _max = 2
+
+    def __init__(self, q, s):
+        self._q = q
+        self._s = s
+
+    @property
+    def shape(self):
+        return self._q.shape
+
+    @property
+    def ndim(self):
+        return self._q.ndim
+
+    @property
+    def size(self):
+        return self._q.size
+
+    @property
+    def dtype(self):
+        return np.float32
+
+    @property
+    def T(self):
+        return np.asarray(self).T
+
+    def __array__(self, dtype=None):
+        for i, (w, arr) in enumerate(Wq8._lruc):
+            if w is self:
+                Wq8._lruc.pop(i)
+                Wq8._lruc.append((self, arr))
+                return arr if dtype is None else arr.astype(dtype)
+        arr = self._q.astype(np.float32)
+        arr *= (float(self._s) if self._s.ndim == 0 else self._s[:, None])
+        Wq8._lruc.append((self, arr))
+        if len(Wq8._lruc) > Wq8._max:
+            Wq8._lruc.pop(0)
+        return arr if dtype is None else arr.astype(dtype)
+
+    def __getitem__(self, i):
+        return np.asarray(self)[i]
+
+def _dequantizar_npz(ruta):
+    """Lee un npz int8/fp16 y devuelve pesos float32, liberando cada bloque al ir."""
+    P = {}
+    z = np.load(ruta)
+    for k in z.files:
+        if k.endswith("|q"):
+            n = k[:-2]
+            s = z[n + "|s"]
+            arr = z[k].astype(np.float32)
+            arr *= (float(s) if s.ndim == 0 else s[:, None])
+            P[n] = arr
+        elif k.endswith("|fp16"):
+            P[k[:-5]] = z[k].astype(np.float32)
+    z.close()
+    return P
+
 def cargar():
     if not _c:
         # pesos: prefiere la versión cuantizada a int8 (IA_A_int8.npz) si existe
         ruta_i8 = os.path.join(DIR, "IA_A_int8.npz")
         if os.path.exists(ruta_i8):
-            zi = np.load(ruta_i8)
-            P = {}
-            for k in zi.files:
-                v = zi[k]
-                if k.endswith("|q"):
-                    n = k[:-2]; s = zi[n + "|s"]
-                    P[n] = v.astype(np.float32) * (float(s) if s.ndim == 0 else s[:, None])
-                elif k.endswith("|fp16"):
-                    P[k[:-5]] = v.astype(np.float32)
-            _c["P"] = P
+            if RAM_BAJO:
+                zi = np.load(ruta_i8)
+                P = {}
+                for k in zi.files:
+                    if k.endswith("|q"):
+                        P[k[:-2]] = Wq8(zi[k], zi[k[:-2] + "|s"])
+                    elif k.endswith("|fp16"):
+                        P[k[:-5]] = zi[k].astype(np.float32)
+                zi.close()
+                _c["P"] = P
+            else:
+                _c["P"] = _dequantizar_npz(ruta_i8)
         else:
             _c["P"] = {k: v.astype(np.float32) for k, v in np.load(os.path.join(DIR, "IA_A.npz")).items()}
         m = json.load(open(os.path.join(DIR, "IA_A.json"), encoding="utf-8"))
@@ -134,16 +200,39 @@ def cargar():
         if os.path.exists(ruta_d):
             try:
                 if ruta_d.endswith(".gz"):
-                    _abrir_d = gzip.open(ruta_d, "rt", encoding="utf-8")
+                    with gzip.open(ruta_d, "rt", encoding="utf-8") as _abrir_d:
+                        _datos_d = json.load(_abrir_d)
                 else:
-                    _abrir_d = open(ruta_d, encoding="utf-8")
-                for p in json.load(_abrir_d):
-                    clave = " ".join(qtok(p["q"]))
-                    if clave and clave not in dic:
-                        dic[clave] = p["a"] if isinstance(p["a"], list) else [p["a"]]
-                    sin = " ".join(w for w in clave.split() if w not in ART)
-                    if sin and sin != clave and sin not in dic:
-                        dic[sin] = dic[clave]
+                    with open(ruta_d, encoding="utf-8") as _abrir_d:
+                        _datos_d = json.load(_abrir_d)
+                for p in _datos_d:
+                    try:
+                        clave = " ".join(qtok(p["q"]))
+                        if clave and clave not in dic:
+                            dic[clave] = p["a"] if isinstance(p["a"], list) else [p["a"]]
+                        sin = " ".join(w for w in clave.split() if w not in ART)
+                        if sin and sin != clave and sin not in dic:
+                            dic[sin] = dic[clave]
+                    except Exception:
+                        continue
+            except Exception:
+                pass
+        ruta_x = os.path.join(DIR, "extra_v7.json.gz")
+        for nombre_extra in ("extra_v7.json.gz", "extra_v8.json.gz", "extra_v9.json.gz"):
+            ruta_x = os.path.join(DIR, nombre_extra)
+            if not os.path.exists(ruta_x):
+                continue
+            try:
+                import gzip
+                with gzip.open(ruta_x, "rt", encoding="utf-8") as _fx:
+                    _datos_x = json.load(_fx)
+                for p in _datos_x:
+                    try:
+                        clave = p["q"]
+                        if clave and clave not in dic:
+                            dic[clave] = p["a"] if isinstance(p["a"], list) else [p["a"]]
+                    except Exception:
+                        continue
             except Exception:
                 pass
         _c["dict"] = dic
@@ -574,12 +663,15 @@ def _puntua(cand, conf, words, evitar):
     cubre = len(aw & qw) / max(1, len(qw)) if qw else 0.0
     L = len(cand)
     largo = 0.0 if 25 <= L <= 170 else -0.35
-    return s + 0.22 * cubre - 0.8 * repite + largo
+    pl = cl.split()
+    dup = 1.0 if any(a == b for a, b in zip(pl, pl[1:])) else 0.0
+    raras = sum(1 for w in aw if w not in cargar()["palabras"] and not w.isdigit() and len(w) > 2)
+    return s + 0.22 * cubre - 0.8 * repite - 0.6 * dup - min(1.05, 0.35 * raras) + largo
 
 def deliberar(words, evitar=()):
     """Piensa antes de responder: genera varios candidatos y elige el mejor."""
     cands = []
-    for t, k in ((0.75, 8), (0.9, 10), (1.05, 12)):
+    for t, k in ((0.35, 6), (0.55, 8), (0.75, 10), (0.95, 12)):
         try:
             txt, conf = generar(words, evitar=evitar, temp=t, topk=k)
             cands.append((txt, conf))
@@ -606,7 +698,7 @@ def _limpiar_cola(s):
     MAL = ("de", "del", "la", "el", "los", "las", "un", "una", "a", "en", "y", "o", "con", "por",
            "para", "que", "su", "sus", "al", "como", "es", "fue", "son", "lo", "le", "les", "más")
     palabras = s.split()
-    while len(palabras) > 3 and palabras[-1].lower().strip(" .,;:-") in MAL and not s.endswith("?"):
+    while len(palabras) > 3 and palabras[-1].lower().strip(" .,;:-") in MAL and not " ".join(palabras).rstrip().endswith("?"):
         palabras.pop()
     s = " ".join(palabras).rstrip(" ,;:-")
     if s and s[-1] not in ".!?:¿¡\"'": s += "."
@@ -749,6 +841,48 @@ def reaccionar(pregunta):
     return None
 
 
+def arreglos(pregunta):
+    """Casos donde la red fallaba: problemas simples, datos que no puede saber,
+    favoritos del usuario y texto sin sentido."""
+    t = sin_acentos(pregunta.lower()).strip(" \u00a1!\u00bf?.")
+    m = re.search(r"\btengo (\d+) ([a-z]+) y (?:me )?(como|comi|regalo|regale|pierdo|perdi|doy|di|gasto|gaste|vendo|vendi|gano|gane|compro|compre|dan|regalan|encuentro|encontre) (\d+)", t)
+    if m:
+        antes, cosa, verbo, cambio = int(m.group(1)), m.group(2), m.group(3), int(m.group(4))
+        suma = verbo in ("gano", "gane", "compro", "compre", "dan", "regalan", "encuentro", "encontre")
+        total = antes + cambio if suma else antes - cambio
+        if total < 0: return f"No alcanza: tienes {antes} {cosa} y son {cambio}."
+        return f"Te quedan {total} {cosa}." if not suma else f"Ahora tienes {total} {cosa}."
+    if re.search(r"\bcuantos parametros\b", t):
+        return "Tengo unos 96 millones de parametros."
+    if re.search(r"\bquien (gano|gana)\b|\bresultado\b|\bcuanto quedo\b", t) and re.search(r"\b(anoche|ayer|hoy|esta semana)\b", t):
+        return "Eso no lo se: no tengo internet ni noticias recientes."
+    m = re.search(r"\bmi ([a-z]+) favorit[oa] es (?:el |la )?([a-z ]+)$", t)
+    if m:
+        MEM.setdefault("favoritos", {})[m.group(1)] = m.group(2)
+        return f"Anotado: tu {m.group(1)} favorito es {m.group(2)}."
+    m = re.search(r"\bcual es mi ([a-z]+) favorit[oa]\b", t)
+    if m:
+        v = MEM.get("favoritos", {}).get(m.group(1))
+        if v: return f"Me dijiste que es {v}."
+        return f"Todavia no me lo has dicho. \u00bfCual es tu {m.group(1)} favorito?"
+    if re.search(r"\bno entiendo (mi|la|esta) tarea\b", t):
+        return "Claro, te ayudo. \u00bfDe que curso es y que parte no entiendes?"
+    if re.match(r"(buenas noches|hasta manana)$", t):
+        return "\u00a1Buenas noches! Que descanses."
+    if re.match(r"(me siento|estoy) (muy )?sol[oa]$", t):
+        return "Lo siento, sentirse asi pesa. Escribele o llama hoy a alguien de confianza, aunque sea un saludo. Aqui sigo si quieres contarme."
+    if re.match(r"(me siento|estoy) (muy )?orgullos[oa]", t):
+        return "\u00a1Que bueno! Te lo ganaste. \u00bfQue lograste?"
+    if re.search(r"\bque (me recomiendas|hago|puedo hacer)\b.*\baburr", t):
+        return "Prueba una de estas: sal a caminar, aprende un truco nuevo, cocina algo facil o llama a un amigo. \u00bfCual te llama mas?"
+    if re.match(r"que (opinas|piensas) (del|de el|sobre el) futbol$", t):
+        return "Me parece un gran deporte: junta a la gente y se juega con muy poco. \u00bfTu de que equipo eres?"
+    palabras = qtok(pregunta)
+    conocidas = cargar()["palabras"]
+    if palabras and all(len(w) >= 5 and w not in conocidas for w in palabras) and re.search(r"[qwxz]{1}|[bcdfghjklmnpqrstvwxz]{4}", " ".join(palabras)):
+        return "No entendi eso. \u00bfMe lo escribes de otra forma?"
+    return None
+
 def responder(pregunta, historial=None, verbose=False, evitar=(), **_):
     c = cargar()
     t0 = sin_acentos(pregunta.lower()).strip()
@@ -757,6 +891,8 @@ def responder(pregunta, historial=None, verbose=False, evitar=(), **_):
     if (re.match(r"\s*(kien|quien|qui[eé]n)\s+(te\s+|me\s+)?(cre[oó]|creaste|hiz[oó]|program[oó]|construy[oó]|fabric[oó]|invent[oó]|dise[nñ]o\b|desarroll[oó])", t0)
             or re.search(r"(tu creador|tu creadora|quien es el creador|qui[eé]n es el creador|c[oó]mo (te )?crearon|como fuiste creada|cre[oó] la ia_a|creo a la ia_a)", t0)):
         return _cerrar("Fui creada por alguien muy curioso.")
+    r = arreglos(pregunta)
+    if r: return _cerrar(r)
     r = calcular(pregunta)
     if r: return _cerrar(r)
     r = unidades(pregunta)
@@ -824,7 +960,10 @@ def responder(pregunta, historial=None, verbose=False, evitar=(), **_):
         return _cerrar("¿Sobre qué o sobre quién? Dime el tema y te respondo.")
     # 1) recuperacion exacta de lo aprendido (instantanea y con variantes)
     clave = " ".join(words)
+    clave_raw = " ".join(qtok(pregunta))
     variantes = c["dict"].get(clave)
+    if not variantes and clave_raw != clave:
+        variantes = c["dict"].get(clave_raw)
     if not variantes:
         sin = " ".join(w for w in clave.split() if w not in {"el", "la", "los", "las", "un", "una", "unos", "unas", "del", "al"})
         variantes = c["dict"].get(sin)
@@ -833,6 +972,8 @@ def responder(pregunta, historial=None, verbose=False, evitar=(), **_):
         sin2 = " ".join(w for w in clave.split() if w not in VACIAS)
         if sin2 and len(sin2.split()) >= 2:
             variantes = c["dict"].get(sin2)
+    if not variantes:
+        variantes = _recordar_difuso(words, verbose=verbose)
     if variantes:
         libres = [v for v in variantes if v.lower().strip() not in {e.lower().strip() for e in evitar}]
         eleccion = random.choice(libres) if libres else random.choice(variantes)
@@ -851,7 +992,9 @@ def responder(pregunta, historial=None, verbose=False, evitar=(), **_):
     oov = _fuera_de_dominio(words)
     if verbose: print(f"   (entendí: {clave} | pensé en {ntot} candidatos | seguridad {seguridad:.2f} | palabras fuera: {oov})")
     if not texto.strip(): return _cerrar(_nose())
-    if oov >= 2 or (oov >= 1 and seguridad < 0.85) or seguridad < c["gate"]:
+    voc = c["palabras"]
+    raras = [w for w in qtok(texto) if w not in voc and not w.isdigit() and len(w) > 2]
+    if len(raras) >= 2 or seguridad < c["gate"]:
         return _cerrar(_nose())
     return _cerrar(arreglar(_limpiar_cola(texto)))
 
@@ -864,6 +1007,45 @@ def _nose():
     global _nose_i
     _nose_i = (_nose_i + 1) % len(NOSES)
     return NOSES[_nose_i]
+
+def _recordar_difuso(words, verbose=False):
+    """Segunda oportunidad de recall: busca claves aprendidas que compartan
+    suficientes palabras de contenido con la pregunta (paráfrasis no exactas)."""
+    c = cargar()
+    contenido = [w for w in words if w not in VACIAS and len(w) > 2]
+    if len(contenido) < 2:
+        return None
+    idx = c.get("dif")
+    if idx is None:
+        idx = {}
+        for clave in c["dict"].keys():
+            ks = clave.split()
+            if len(ks) > 8:
+                continue
+            for w in set(ks):
+                if len(w) > 2:
+                    lst = idx.get(w)
+                    if lst is None:
+                        idx[w] = [clave]
+                    elif len(lst) < 2000:
+                        lst.append(clave)
+        c["dif"] = idx
+    votos = Counter()
+    for w in set(contenido):
+        for clave in idx.get(w, ()):
+            votos[clave] += 1
+    mejor, nota = None, 0.0
+    for clave, n in votos.items():
+        if n < 2 or n != len(contenido):
+            continue
+        valor = n / len(clave.split())
+        if valor > nota:
+            mejor, nota = clave, valor
+    if not mejor:
+        return None
+    if verbose:
+        print(f"   (recall difuso: {mejor})")
+    return c["dict"].get(mejor)
 
 def _fuera_de_dominio(words):
     """Cuenta palabras clave que no están en el vocabulario aprendido."""

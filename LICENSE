@@ -1,21 +1,35 @@
-MIT License
-
+LICENCIA DE LONK 1
 Copyright (c) 2026 juniorguardia83-cloud
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+AVISO: Esto no es una licencia de codigo abierto. Es una licencia
+propietaria con permisos limitados.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. USO PERMITIDO PARA CUALQUIERA
+   Cualquier persona puede usar este software y los modelos incluidos
+   (IA_A e IA_B, con sus pesos), tanto en uso personal y privado como
+   en proyectos propios.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. USO COMERCIAL SOLO CON AUTORIZACION
+   Esta prohibido cualquier uso comercial, incluida la venta, sin
+   autorizacion previa del autor. Para comercializarlo, contacta con
+   juniorguardia83-cloud a traves de GitHub y acuerdalo con el.
+
+3. PROHIBIDO COPIAR Y MODIFICAR
+   No esta permitido copiar, modificar, adaptar ni crear obras
+   derivadas del codigo fuente, de los modelos ni de sus pesos.
+
+4. SIN RESPONSABILIDAD DEL AUTOR
+   ESTE SOFTWARE SE PROPORCIONA "TAL CUAL", SIN GARANTIA DE NINGUN
+   TIPO, EXPRESA O IMPLICITA. EL AUTOR NO SE HACE RESPONSABLE DE
+   NINGUN DANIO, FALLO O PERDIDA DERIVADO DEL USO DEL SOFTWARE,
+   INCLUIDOS LOS DANIOS RELACIONADOS CON INTENTOS DE PLAGIO. AL USAR
+   ESTE SOFTWARE, ACEPTAS ESTOS TERMINOS.
+
+5. Letra pequena: si se copia, no se cambia el nombre
+   Cualquier copia de este software o de sus modelos, autorizada o no,
+   debe conservar el nombre del proyecto y el aviso de copyright sin
+   modificar: "Lonk 1 (c) juniorguardia83-cloud". Cambiar el nombre,
+   presentarlo como propio o quitar este aviso es una violacion de
+   esta licencia.
+
+Todo uso no permitido explicitamente en esta licencia esta prohibido.

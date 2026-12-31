@@ -1,7 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/python3
 """
-IA_B 5.1 kion - Transformer real en NumPy puro
-Encoder (4 capas) + decoder (6 capas) con self-attention multi-cabeza (4),
+IA_B 5.2 kion - Transformer real en NumPy puro
+Encoder (7 capas) + decoder (9 capas) con self-attention multi-cabeza (4),
 atencion cruzada, embeddings posicionales aprendidos, pre-LayerNorm y FFN.
 Corpus: dialogos propios + chatterbot-corpus (GitHub) + geografia
 (250 paises) + Wikipedia + matematicas generadas (numeros en palabras).
@@ -15,16 +15,26 @@ import json, re, sys, math, random, time, difflib, unicodedata
 from collections import deque
 
 DIR = os.path.dirname(os.path.abspath(__file__))
-DATA = os.environ.get("IA_B_DATA", "/workspace/v5/corpus_v5.json")
-MODELO = os.path.join(DIR, "IA_B.npz")
+DATA = os.environ.get("IA_B_DATA", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "datasets", "corpus_v5.json"))
+MODELO = os.path.join(DIR, "IA_B_int8.npz")
+if not os.path.exists(MODELO):
+    MODELO = os.path.join(DIR, "IA_B.npz")
 META = os.path.join(DIR, "IA_B.json")
 
 D, H, F = 320, 4, 1280
 NE, ND = 5, 7
 QE, AE = 24, 62
+try:
+    _meta0 = json.load(open(META, encoding="utf-8"))
+    D, H, F = _meta0["D"], _meta0["H"], _meta0["F"]
+    NE, ND = _meta0["NE"], _meta0["ND"]
+    QE, AE = _meta0.get("QE", QE), _meta0.get("AE", AE)
+except Exception:
+    _meta0 = None
 PAD, BOS, EOS, UNK = 0, 1, 2, 3
 DROP = 0.1
 NEG = -1e9
+RAM_BAJO = os.environ.get("IA_B_RAM", "").lower() in ("bajo", "low", "1", "si", "yes")
 
 CAP = {
     "ia_b": "IA_B", "ia": "IA", "python": "Python", "termux": "Termux",
@@ -67,12 +77,71 @@ def detok(ws):
     s = re.sub(r"([¿¡]) ", r"\1", s)
     s = re.sub(r"([.!?]) (\w)", lambda m: m.group(1) + ' ' + m.group(2).upper(), s)
     s = re.sub(r"^([¿¡]?)(\w)", lambda m: m.group(1) + m.group(2).upper(), s)
-    s = re.sub(r"IA_B cinco kion", "IA_B 5.1 kion", s, flags=re.IGNORECASE)
-    s = re.sub(r"IA_B 5 kion", "IA_B 5.1 kion", s, flags=re.IGNORECASE)
+    s = re.sub(r"IA_B cinco punto dos kion", "IA_B 5.2 kion", s, flags=re.IGNORECASE)
+    s = re.sub(r"IA_B cinco kion", "IA_B 5.2 kion", s, flags=re.IGNORECASE)
+    s = re.sub(r"IA_B 5[.,]?[01]? kion", "IA_B 5.2 kion", s, flags=re.IGNORECASE)
     return s
 
 def xav(r, c):
     return (np.random.randn(r, c) * math.sqrt(2.0 / (r + c))).astype(np.float32)
+
+def _dequantizar_npz(ruta):
+    """Lee un npz int8/fp16 y devuelve pesos float32, liberando cada bloque al ir."""
+    P = {}
+    z = np.load(ruta)
+    for k in z.files:
+        if k.endswith("|q"):
+            s = z[k[:-2] + "|s"]
+            arr = z[k].astype(np.float32)
+            arr *= (float(s) if s.ndim == 0 else s[:, None])
+            P[k[:-2]] = arr
+        elif k.endswith("|fp16"):
+            P[k[:-5]] = z[k].astype(np.float32)
+        else:
+            P[k] = z[k].astype(np.float32)
+    z.close()
+    return P
+
+class Wq8:
+    """Matriz int8 en RAM; se dequantiza solo al usarse (modo RAM bajo)."""
+    _lruc = []
+    _max = 2
+
+    def __init__(self, q, s):
+        self._q = q
+        self._s = s
+
+    @property
+    def shape(self):
+        return self._q.shape
+
+    @property
+    def ndim(self):
+        return self._q.ndim
+
+    @property
+    def size(self):
+        return self._q.size
+
+    @property
+    def dtype(self):
+        return np.float32
+
+    def __array__(self, dtype=None):
+        for i, (w, arr) in enumerate(Wq8._lruc):
+            if w is self:
+                Wq8._lruc.pop(i)
+                Wq8._lruc.append((self, arr))
+                return arr if dtype is None else arr.astype(dtype)
+        arr = self._q.astype(np.float32)
+        arr *= (float(self._s) if self._s.ndim == 0 else self._s[:, None])
+        Wq8._lruc.append((self, arr))
+        if len(Wq8._lruc) > Wq8._max:
+            Wq8._lruc.pop(0)
+        return arr if dtype is None else arr.astype(dtype)
+
+    def __getitem__(self, i):
+        return np.asarray(self)[i]
 
 # ---------- primitivas ----------
 def layernorm(x, g, b):
@@ -361,7 +430,7 @@ def entrenar(epocas=30, lr0=3e-4, bs=32, desde=False, warmup_steps=500):
     print(f"{len(pares)} pares | {n} ejemplos | vocab={V} | d={D} H={H} F={F} enc={NE} dec={ND}", flush=True)
 
     if desde:
-        P = {k: v.astype(np.float32) for k, v in np.load(MODELO).items()}
+        P = _dequantizar_npz(MODELO)
         if desde and V > len(P['emb']):
             Vold = len(P['emb'])
             print(f'expansion de vocabulario: {Vold} -> {V}', flush=True)
@@ -468,7 +537,7 @@ def entrenar(epocas=30, lr0=3e-4, bs=32, desde=False, warmup_steps=500):
             np.savez(tmp, **P)
             os.replace(tmp, MODELO)
             json.dump({"vocab": vocab_list, "D": D, "H": H, "F": F, "NE": NE, "ND": ND,
-                       "QE": QE, "AE": AE, "version": 5}, open(META, "w"))
+                       "QE": QE, "AE": AE, "version": 5}, open(META, "w", encoding="utf-8"))
             print("  * mejor modelo guardado", flush=True)
 
     print("listo. params:", f"{nparams(P):,}", "| peso:", os.path.getsize(MODELO) // 1024, "KB", flush=True)
@@ -479,12 +548,24 @@ _cache = {}
 def liberar():
     """Suelta de verdad la memoria del motor (pesos, vocabulario, caches)."""
     _cache.clear()
+    HECHOS.clear()
     import gc as _gc
     _gc.collect()
 def cargar():
     if not _cache:
-        m = json.load(open(META))
-        _cache['P'] = {k: v.astype(np.float32) for k, v in np.load(MODELO).items()}
+        m = json.load(open(META, encoding="utf-8"))
+        if RAM_BAJO and MODELO.endswith("int8.npz"):
+            z = np.load(MODELO)
+            P = {}
+            for k in z.files:
+                if k.endswith("|q"):
+                    P[k[:-2]] = Wq8(z[k], z[k[:-2] + "|s"])
+                elif k.endswith("|fp16"):
+                    P[k[:-5]] = z[k].astype(np.float32)
+            z.close()
+            _cache['P'] = P
+        else:
+            _cache['P'] = _dequantizar_npz(MODELO)
         _cache['vocab'] = m['vocab']
         _cache['vmap'] = {w: i for i, w in enumerate(m['vocab'])}
         _cache['inv'] = {i: w for i, w in enumerate(m['vocab'])}
@@ -495,16 +576,21 @@ def _sin_acentos(s):
     return ''.join(c for c in unicodedata.normalize('NFD', s) if unicodedata.category(c) != 'Mn')
 
 def corregir(words, vocab):
-    cand = [w for w in vocab if w not in ('<pad>', '<s>', '</s>', '<unk>')]
-    sin_ac = {}
-    for w in cand:
-        sin_ac.setdefault(_sin_acentos(w), w)
-    idx = {w: i for i, w in enumerate(vocab)}
+    c = _cache.get('corr')
+    if c is None or c[3] is not vocab:
+        cand = [w for w in vocab if w not in ('<pad>', '<s>', '</s>', '<unk>')]
+        sin_ac = {}
+        for w in cand:
+            sin_ac.setdefault(_sin_acentos(w), w)
+        idx = {w: i for i, w in enumerate(vocab)}
+        c = (cand, sin_ac, idx, vocab, {})
+        _cache['corr'] = c
+    cand, sin_ac, idx, _, memo = c
     out = []
     for w in words:
         if w in vocab:
             wa = sin_ac.get(_sin_acentos(w))
-            if wa and wa != w and w not in ('cual', 'que') and idx[wa] < idx[w]:
+            if wa and wa != w and w not in ('cual', 'que') and len(w) > 3 and idx[wa] < idx[w]:
                 out.append(wa)
             else:
                 out.append(w)
@@ -512,8 +598,10 @@ def corregir(words, vocab):
         if _sin_acentos(w) in sin_ac:
             out.append(sin_ac[_sin_acentos(w)])
             continue
-        m = difflib.get_close_matches(w, cand, n=3, cutoff=0.78)
-        out.append(m[0] if m else '<unk>')
+        if w not in memo:
+            m = difflib.get_close_matches(w, cand, n=3, cutoff=0.78)
+            memo[w] = m[0] if m else '<unk>'
+        out.append(memo[w])
     return out
 
 def codificar(P, vocab, pregunta, vmap):
@@ -527,9 +615,60 @@ def codificar(P, vocab, pregunta, vmap):
         xq = enc_layer_fwd(xq, f'e{i}', P, em, False, C)
     return xq, em
 
-def responder(pregunta, temp=0.85, top_p=0.92, maxn=60, verbose=False):
+HECHOS = {}
+_ART_HECHOS = {'de', 'del', 'el', 'la', 'los', 'las', 'un', 'una', 'unos', 'unas',
+               'es', 'son', 'por', 'y', 'o', 'a', 'al', 'me', 'se', 'lo', 'sobre', 'hay',
+               'oye', 'mira', 'ey', 'hey', 'dime', 'favor', 'porfa', 'ver', 'disculpa',
+               'bueno', 'pues', 'eso', 'ya', 'vale', 'entonces'}
+
+def _cargar_hechos(vocab):
+    """Banco de hechos verificados con parafasis: dict clave -> respuesta."""
+    if HECHOS:
+        return HECHOS
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for nombre in ("corpus_refuerzo_v2.json", "corpus_refuerzo_extra.json"):
+        ruta = os.path.join(raiz, "datasets", nombre)
+        if not os.path.exists(ruta):
+            continue
+        try:
+            for p in json.load(open(ruta, encoding="utf-8")):
+                clave = " ".join(corregir(tok(p["q"]), vocab))
+                if clave and clave not in HECHOS:
+                    HECHOS[clave] = p["a"].strip()
+        except Exception:
+            pass
+    return HECHOS
+
+def _buscar_hecho(pregunta, vocab):
+    hechos = _cargar_hechos(vocab)
+    if not hechos:
+        return None
+    ws = corregir(tok(pregunta), vocab)
+    clave = " ".join(ws)
+    if clave in hechos:
+        return hechos[clave]
+    contenido = [w for w in ws if w not in _ART_HECHOS and w != "<unk>"]
+    if len(contenido) < 2:
+        return None
+    cj = set(contenido)
+    mejor = None
+    for k, a in hechos.items():
+        if cj <= set(k.split()):
+            if mejor is None or len(k) < len(mejor[0]):
+                mejor = (k, a)
+    return mejor[1] if mejor else None
+
+# Seguridad minima (media geometrica de la probabilidad por palabra) para dar
+# una respuesta de la red. Por debajo, la red casi siempre inventa.
+SEGURIDAD_MIN = 0.80
+NO_SE = "Eso no lo se todavia. Prefiero no inventar."
+
+def responder(pregunta, temp=0.6, top_p=0.88, maxn=60, verbose=False):
     c = cargar()
     P, vocab, inv = c['P'], c['vocab'], c['inv']
+    hecho = _buscar_hecho(pregunta, vocab)
+    if hecho:
+        return hecho
     enc_out, em = codificar(P, vocab, pregunta, c['vmap'])
     Te = enc_out.shape[1]
     KX, VX = [], []
@@ -541,6 +680,7 @@ def responder(pregunta, temp=0.85, top_p=0.92, maxn=60, verbose=False):
     Vs = [[] for _ in range(ND)]
     tokn = BOS
     out = []
+    logs = []
     hd = D // H
     for paso in range(maxn):
         h = P['emb'][[tokn]] + P['posa'][[min(paso, AE)]]
@@ -572,6 +712,8 @@ def responder(pregunta, temp=0.85, top_p=0.92, maxn=60, verbose=False):
         z[BOS] = NEG
         if len(out) < 2:
             z[EOS] = NEG
+        elif len(out) < 6:
+            z[EOS] -= 3.0
         logits = z / max(temp, 0.05)
         for w in set(out[-12:]):
             logits[w] -= 2.5
@@ -580,22 +722,29 @@ def responder(pregunta, temp=0.85, top_p=0.92, maxn=60, verbose=False):
         logits -= logits.max()
         pr = np.exp(logits)
         pr /= pr.sum()
-        orden = np.argsort(pr)[::-1]
-        acum = np.cumsum(pr[orden])
-        keep = orden[acum <= top_p]
-        if len(keep) == 0:
-            keep = orden[:1]
-        kp = pr[keep] / pr[keep].sum()
-        nx = int(np.random.choice(keep, p=kp))
+        if pr.max() >= 0.55:
+            nx = int(np.argmax(pr))
+        else:
+            orden = np.argsort(pr)[::-1]
+            acum = np.cumsum(pr[orden])
+            keep = orden[acum <= top_p]
+            if len(keep) == 0:
+                keep = orden[:1]
+            kp = pr[keep] / pr[keep].sum()
+            nx = int(np.random.choice(keep, p=kp))
         if nx == EOS:
             break
+        real = z - z.max()
+        logs.append(real[nx] - np.log(np.exp(real).sum()))
         out.append(nx)
         tokn = nx
+    if not out or UNK in out or np.exp(np.mean(logs)) < SEGURIDAD_MIN:
+        return NO_SE
     return detok([inv[i] for i in out])
 
 def chat():
     print("=" * 52)
-    print("  IA_B 5.1 kion  ·  Transformer  ·  camino propio")
+    print("  IA_B 5.2 kion  ·  Transformer  ·  camino propio")
     print("=" * 52)
     print("Escribe 'salir' para terminar · 'reset' para limpiar memoria\n")
     while True:
